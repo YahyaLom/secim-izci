@@ -183,7 +183,7 @@ const AdminDashboard = () => {
               ) : (
                 <ResponsiveContainer>
                   <PieChart>
-                    <Pie data={partiData.filter((p) => p.oy > 0)} dataKey="oy" nameKey="name" outerRadius={90} label={(e) => `${e.name} %${e.oran.toFixed(1)}`}>
+                    <Pie data={partiData.filter((p) => p.oy > 0)} dataKey="oy" nameKey="name" outerRadius={90} label={(e: any) => `${e.name} %${(e.oran ?? 0).toFixed(1)}`}>
                       {partiData.filter((p) => p.oy > 0).map((p) => <Cell key={p.id} fill={p.renk} />)}
                     </Pie>
                     <Tooltip formatter={(v: number) => v.toLocaleString("tr")} />
