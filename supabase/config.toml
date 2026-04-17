@@ -1,0 +1,16 @@
+project_id = "nyjawzjxgbnscveboyxl"
+
+[functions.bootstrap-superadmin]
+verify_jwt = false
+
+[functions.create-user]
+verify_jwt = true
+
+[functions.update-user-password]
+verify_jwt = true
+
+[functions.delete-user]
+verify_jwt = true
+
+[functions.reset-login-count]
+verify_jwt = true
