@@ -64,6 +64,35 @@ export type Database = {
         }
         Relationships: []
       }
+      musahit_sandik: {
+        Row: {
+          created_at: string
+          id: string
+          sandik_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          sandik_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          sandik_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "musahit_sandik_sandik_id_fkey"
+            columns: ["sandik_id"]
+            isOneToOne: false
+            referencedRelation: "sandiklar"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       okullar: {
         Row: {
           ad: string
@@ -130,7 +159,7 @@ export type Database = {
             foreignKeyName: "parti_oylari_sandik_id_fkey"
             columns: ["sandik_id"]
             isOneToOne: false
-            referencedRelation: "sandik_sonuclari"
+            referencedRelation: "sandiklar"
             referencedColumns: ["id"]
           },
         ]
@@ -167,7 +196,6 @@ export type Database = {
       }
       profiles: {
         Row: {
-          assigned_school_id: string | null
           created_at: string
           full_name: string | null
           id: string
@@ -179,7 +207,6 @@ export type Database = {
           username: string
         }
         Insert: {
-          assigned_school_id?: string | null
           created_at?: string
           full_name?: string | null
           id?: string
@@ -191,7 +218,6 @@ export type Database = {
           username: string
         }
         Update: {
-          assigned_school_id?: string | null
           created_at?: string
           full_name?: string | null
           id?: string
@@ -202,15 +228,7 @@ export type Database = {
           user_id?: string
           username?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "profiles_assigned_school_fk"
-            columns: ["assigned_school_id"]
-            isOneToOne: false
-            referencedRelation: "okullar"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       sandik_sonuclari: {
         Row: {
@@ -219,8 +237,7 @@ export type Database = {
           giren_user_id: string | null
           id: string
           kullanilan_oy: number
-          okul_id: string
-          toplam_secmen: number
+          sandik_id: string
           updated_at: string
         }
         Insert: {
@@ -229,8 +246,7 @@ export type Database = {
           giren_user_id?: string | null
           id?: string
           kullanilan_oy?: number
-          okul_id: string
-          toplam_secmen?: number
+          sandik_id: string
           updated_at?: string
         }
         Update: {
@@ -239,15 +255,52 @@ export type Database = {
           giren_user_id?: string | null
           id?: string
           kullanilan_oy?: number
-          okul_id?: string
-          toplam_secmen?: number
+          sandik_id?: string
           updated_at?: string
         }
         Relationships: [
           {
-            foreignKeyName: "sandik_sonuclari_okul_id_fkey"
-            columns: ["okul_id"]
+            foreignKeyName: "sandik_sonuclari_sandik_id_fkey"
+            columns: ["sandik_id"]
             isOneToOne: true
+            referencedRelation: "sandiklar"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sandiklar: {
+        Row: {
+          created_at: string
+          id: string
+          okul_id: string
+          sandik_no: string
+          toplam_secmen: number
+          toplam_secmen_locked: boolean
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          okul_id: string
+          sandik_no: string
+          toplam_secmen?: number
+          toplam_secmen_locked?: boolean
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          okul_id?: string
+          sandik_no?: string
+          toplam_secmen?: number
+          toplam_secmen_locked?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sandiklar_okul_id_fkey"
+            columns: ["okul_id"]
+            isOneToOne: false
             referencedRelation: "okullar"
             referencedColumns: ["id"]
           },

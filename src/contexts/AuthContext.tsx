@@ -10,7 +10,6 @@ interface ProfileLite {
   full_name: string | null;
   login_count: number;
   is_locked: boolean;
-  assigned_school_id: string | null;
 }
 
 interface AuthCtx {
@@ -37,7 +36,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const loadProfileAndRole = async (uid: string) => {
     const [{ data: r }, { data: p }] = await Promise.all([
       supabase.from("user_roles").select("role").eq("user_id", uid).maybeSingle(),
-      supabase.from("profiles").select("user_id, username, full_name, login_count, is_locked, assigned_school_id").eq("user_id", uid).maybeSingle(),
+      supabase.from("profiles").select("user_id, username, full_name, login_count, is_locked").eq("user_id", uid).maybeSingle(),
     ]);
     setRole((r?.role as AppRole) ?? null);
     setProfile(p ?? null);

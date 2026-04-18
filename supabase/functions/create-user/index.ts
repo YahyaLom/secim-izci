@@ -30,13 +30,16 @@ Deno.serve(async (req) => {
     if (roleRow?.role !== "superadmin") throw new Error("Sadece Superadmin");
 
     const body = await req.json();
-    const { username, password, full_name, role, assigned_school_id } = body as {
+    const { username, password, full_name, role, sandik_ids } = body as {
       username: string; password: string; full_name?: string;
-      role: "admin" | "musahit"; assigned_school_id?: string | null;
+      role: "admin" | "musahit"; sandik_ids?: string[];
     };
 
     if (!username || !password || !role) throw new Error("Eksik alan");
     if (!["admin", "musahit"].includes(role)) throw new Error("Geçersiz rol");
+    if (role === "musahit" && (!sandik_ids || sandik_ids.length === 0)) {
+      throw new Error("Müşahit için en az bir sandık seçilmeli");
+    }
 
     const email = `${username.toLowerCase().trim()}@app.local`;
 
@@ -51,7 +54,6 @@ Deno.serve(async (req) => {
       username: username.toLowerCase().trim(),
       full_name: full_name ?? null,
       plain_password: password,
-      assigned_school_id: assigned_school_id ?? null,
     });
     if (pErr) {
       await admin.auth.admin.deleteUser(uid);
@@ -63,11 +65,17 @@ Deno.serve(async (req) => {
     });
     if (rErr) throw rErr;
 
+    if (role === "musahit" && sandik_ids && sandik_ids.length > 0) {
+      const rows = sandik_ids.map((sid) => ({ user_id: uid, sandik_id: sid }));
+      const { error: aErr } = await admin.from("musahit_sandik").insert(rows);
+      if (aErr) throw aErr;
+    }
+
     return new Response(JSON.stringify({ ok: true, user_id: uid }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
-    return new Response(JSON.stringify({ ok: false, error: String(e?.message ?? e) }), {
+    return new Response(JSON.stringify({ ok: false, error: String((e as any)?.message ?? e) }), {
       status: 400,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
