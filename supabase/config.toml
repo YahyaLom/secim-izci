@@ -4,13 +4,13 @@ project_id = "nyjawzjxgbnscveboyxl"
 verify_jwt = false
 
 [functions.create-user]
-verify_jwt = true
+verify_jwt = false
 
 [functions.update-user-password]
-verify_jwt = true
+verify_jwt = false
 
 [functions.delete-user]
-verify_jwt = true
+verify_jwt = false
 
 [functions.reset-login-count]
-verify_jwt = true
+verify_jwt = false
