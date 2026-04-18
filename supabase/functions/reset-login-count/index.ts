@@ -10,20 +10,19 @@ Deno.serve(async (req) => {
   try {
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) throw new Error("Yetkisiz");
-    const userClient = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_ANON_KEY")!,
-      { global: { headers: { Authorization: authHeader } } },
-    );
-    const { data: userData } = await userClient.auth.getUser();
-    if (!userData.user) throw new Error("Yetkisiz");
 
     const admin = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
+
+    const token = authHeader.replace("Bearer ", "");
+    const { data: claimsData, error: claimsErr } = await admin.auth.getClaims(token);
+    if (claimsErr || !claimsData?.claims) throw new Error("Yetkisiz");
+    const callerId = claimsData.claims.sub as string;
+
     const { data: roleRow } = await admin
-      .from("user_roles").select("role").eq("user_id", userData.user.id).single();
+      .from("user_roles").select("role").eq("user_id", callerId).single();
     if (roleRow?.role !== "superadmin") throw new Error("Sadece Superadmin");
 
     const { target_user_id } = await req.json();
