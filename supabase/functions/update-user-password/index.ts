@@ -13,27 +13,24 @@ Deno.serve(async (req) => {
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) throw new Error("Yetkisiz");
 
-    const userClient = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_ANON_KEY")!,
-      { global: { headers: { Authorization: authHeader } } },
-    );
-    const { data: userData } = await userClient.auth.getUser();
-    if (!userData.user) throw new Error("Yetkisiz");
-
     const admin = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
+    const token = authHeader.replace("Bearer ", "");
+    const { data: claimsData, error: claimsErr } = await admin.auth.getClaims(token);
+    if (claimsErr || !claimsData?.claims) throw new Error("Yetkisiz");
+    const callerId = claimsData.claims.sub as string;
+
     const { target_user_id, new_password } = await req.json();
     if (!new_password || new_password.length < 6) throw new Error("Şifre en az 6 karakter");
 
     const { data: roleRow } = await admin
-      .from("user_roles").select("role").eq("user_id", userData.user.id).single();
+      .from("user_roles").select("role").eq("user_id", callerId).single();
 
-    const targetId = target_user_id ?? userData.user.id;
-    if (targetId !== userData.user.id && roleRow?.role !== "superadmin") {
+    const targetId = target_user_id ?? callerId;
+    if (targetId !== callerId && roleRow?.role !== "superadmin") {
       throw new Error("Yetkisiz");
     }
 
