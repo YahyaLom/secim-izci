@@ -153,8 +153,12 @@ const MusahitPanel = () => {
                   <p className="text-sm text-muted-foreground">Süperadmin henüz parti tanımlamadı.</p>
                 ) : partiler.map((p) => (
                   <div key={p.id} className="flex items-center gap-2">
-                    <span className="w-8 h-8 rounded flex items-center justify-center text-xs font-bold text-white" style={{ backgroundColor: p.renk || "#3b82f6" }}>
-                      {(p.kisaltma || p.ad).slice(0, 3).toUpperCase()}
+                    <span className="w-9 h-9 rounded flex items-center justify-center text-xs font-bold text-white overflow-hidden shrink-0" style={{ backgroundColor: (p as any).logo_url ? "hsl(var(--muted))" : (p.renk || "#3b82f6") }}>
+                      {(p as any).logo_url ? (
+                        <img src={(p as any).logo_url} alt={p.ad} className="w-full h-full object-contain" />
+                      ) : (
+                        (p.kisaltma || p.ad).slice(0, 3).toUpperCase()
+                      )}
                     </span>
                     <span className="flex-1 text-sm font-medium truncate">{p.ad}</span>
                     <Input className="w-24" type="number" value={form.oylar[p.id] ?? 0} onChange={(e) => setForm({ ...form, oylar: { ...form.oylar, [p.id]: parseInt(e.target.value) || 0 } })} />
