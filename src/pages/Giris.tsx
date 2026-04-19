@@ -73,7 +73,7 @@ const Giris = () => {
                   {busy && <Loader2 className="w-4 h-4 mr-2 animate-spin" />} Giriş Yap
                 </Button>
                 <p className="text-xs text-muted-foreground text-center">
-                  Müşahit hesapları için maksimum 3 giriş hakkı vardır.
+                  Sınırsız giriş hakkı.
                 </p>
               </form>
             </TabsContent>
