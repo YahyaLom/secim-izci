@@ -226,7 +226,7 @@ const MusahitPanel = () => {
                   <div className="flex justify-between"><span>Kullanılan Oy:</span><span className="font-medium">{form.kullanilan_oy}</span></div>
                   <div className="flex justify-between font-semibold mt-1"><span>Fark:</span><span>{fark}</span></div>
                   {hata && <p className="mt-2">⚠ Parti oyları + geçersiz oy, kullanılan oydan büyük olamaz!</p>}
-                  {tsHata && <p className="mt-2">⚠ Kullanılan oy, toplam seçmen sayısını ({selSandik.toplam_secmen}) geçemez!</p>}
+                  {tsHata && <p className="mt-2">⚠ Kullanılan oy, toplam seçmen sayısını ({effectiveTS}) geçemez!</p>}
                 </div>
 
                 <Button onClick={submit} disabled={busy || hata || tsHata} className="w-full">
