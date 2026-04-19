@@ -23,7 +23,7 @@ const MusahitPanel = () => {
   const [selSandikId, setSelSandikId] = useState<string | null>(null);
   const [partiler, setPartiler] = useState<Parti[]>([]);
   const [sonucId, setSonucId] = useState<string | null>(null);
-  const [form, setForm] = useState({ kullanilan_oy: 0, gecersiz_oy: 0, oylar: {} as Record<string, number> });
+  const [form, setForm] = useState({ toplam_secmen: 0, kullanilan_oy: 0, gecersiz_oy: 0, oylar: {} as Record<string, number> });
   const [busy, setBusy] = useState(false);
   const [readonly, setReadonly] = useState(false);
 
