@@ -80,7 +80,8 @@ const MusahitPanel = () => {
   const tParti = useMemo(() => Object.values(form.oylar).reduce((a, b) => a + b, 0), [form.oylar]);
   const fark = form.kullanilan_oy - (tParti + form.gecersiz_oy);
   const hata = tParti + form.gecersiz_oy > form.kullanilan_oy;
-  const tsHata = !!selSandik && selSandik.toplam_secmen > 0 && form.kullanilan_oy > selSandik.toplam_secmen;
+  const effectiveTS = selSandik?.toplam_secmen_locked ? (selSandik?.toplam_secmen ?? 0) : form.toplam_secmen;
+  const tsHata = !!selSandik && effectiveTS > 0 && form.kullanilan_oy > effectiveTS;
 
   const submit = async () => {
     if (!user || !selSandik) return;
