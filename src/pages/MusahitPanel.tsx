@@ -67,11 +67,11 @@ const MusahitPanel = () => {
       setSonucId(s.id);
       const { data: ov } = await supabase.from("parti_oylari").select("*").eq("sandik_id", selSandik.id);
       (ov ?? []).forEach((x: any) => { oylarMap[x.parti_id] = x.oy_sayisi; });
-      setForm({ kullanilan_oy: s.kullanilan_oy, gecersiz_oy: s.gecersiz_oy, oylar: oylarMap });
+      setForm({ toplam_secmen: selSandik.toplam_secmen, kullanilan_oy: s.kullanilan_oy, gecersiz_oy: s.gecersiz_oy, oylar: oylarMap });
       setReadonly(s.giren_user_id !== user.id);
     } else {
       setSonucId(null);
-      setForm({ kullanilan_oy: 0, gecersiz_oy: 0, oylar: oylarMap });
+      setForm({ toplam_secmen: selSandik.toplam_secmen, kullanilan_oy: 0, gecersiz_oy: 0, oylar: oylarMap });
       setReadonly(false);
     }
   };
