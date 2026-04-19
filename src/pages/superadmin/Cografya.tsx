@@ -78,10 +78,10 @@ const Cografya = () => {
       okul_id: selOkul.id,
       sandik_no: form.sandik_no.trim(),
       toplam_secmen: form.toplam_secmen,
-      toplam_secmen_locked: form.toplam_secmen_locked && form.toplam_secmen > 0,
+      toplam_secmen_locked: form.toplam_secmen > 0, // otomatik kilit
     });
     if (error) return toast.error(error.message);
-    toast.success("Sandık eklendi");
+    toast.success(form.toplam_secmen > 0 ? "Sandık eklendi (seçmen kilitli)" : "Sandık eklendi");
     setOpen(false); resetForm();
     loadSandiklar(selOkul.id);
   };
@@ -213,11 +213,9 @@ const Cografya = () => {
               <div>
                 <Label>Toplam Seçmen Sayısı</Label>
                 <NumberInput value={form.toplam_secmen} onChange={(v) => setForm({ ...form, toplam_secmen: v })} />
-                <p className="text-xs text-muted-foreground mt-1">Boş veya 0 bırakılırsa müşahit girer.</p>
-              </div>
-              <div className="flex items-center justify-between">
-                <Label className="cursor-pointer">Müşahit değiştiremesin (kilitli)</Label>
-                <Switch checked={form.toplam_secmen_locked} onCheckedChange={(v) => setForm({ ...form, toplam_secmen_locked: v })} />
+                <p className="text-xs text-muted-foreground mt-1">
+                  Bir değer girerseniz otomatik kilitlenir ve müşahit değiştiremez. 0 bırakırsanız müşahit girer.
+                </p>
               </div>
             </div>
             <DialogFooter><Button onClick={saveSandik}>Kaydet</Button></DialogFooter>
