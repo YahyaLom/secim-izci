@@ -205,9 +205,6 @@ const Ozet = () => {
         </CardContent>
       </Card>
 
-      <div className="flex justify-end">
-        <Button asChild variant="outline"><Link to="/admin/sandiklar"><ListChecks className="w-4 h-4 mr-2" /> Sandık Verilerini Düzenle</Link></Button>
-      </div>
     </div>
   );
 };
