@@ -23,7 +23,7 @@ const MusahitPanel = () => {
   const [selSandikId, setSelSandikId] = useState<string | null>(null);
   const [partiler, setPartiler] = useState<Parti[]>([]);
   const [sonucId, setSonucId] = useState<string | null>(null);
-  const [form, setForm] = useState({ kullanilan_oy: 0, gecersiz_oy: 0, oylar: {} as Record<string, number> });
+  const [form, setForm] = useState({ toplam_secmen: 0, kullanilan_oy: 0, gecersiz_oy: 0, oylar: {} as Record<string, number> });
   const [busy, setBusy] = useState(false);
   const [readonly, setReadonly] = useState(false);
 
@@ -67,11 +67,11 @@ const MusahitPanel = () => {
       setSonucId(s.id);
       const { data: ov } = await supabase.from("parti_oylari").select("*").eq("sandik_id", selSandik.id);
       (ov ?? []).forEach((x: any) => { oylarMap[x.parti_id] = x.oy_sayisi; });
-      setForm({ kullanilan_oy: s.kullanilan_oy, gecersiz_oy: s.gecersiz_oy, oylar: oylarMap });
+      setForm({ toplam_secmen: selSandik.toplam_secmen, kullanilan_oy: s.kullanilan_oy, gecersiz_oy: s.gecersiz_oy, oylar: oylarMap });
       setReadonly(s.giren_user_id !== user.id);
     } else {
       setSonucId(null);
-      setForm({ kullanilan_oy: 0, gecersiz_oy: 0, oylar: oylarMap });
+      setForm({ toplam_secmen: selSandik.toplam_secmen, kullanilan_oy: 0, gecersiz_oy: 0, oylar: oylarMap });
       setReadonly(false);
     }
   };
@@ -80,14 +80,20 @@ const MusahitPanel = () => {
   const tParti = useMemo(() => Object.values(form.oylar).reduce((a, b) => a + b, 0), [form.oylar]);
   const fark = form.kullanilan_oy - (tParti + form.gecersiz_oy);
   const hata = tParti + form.gecersiz_oy > form.kullanilan_oy;
-  const tsHata = !!selSandik && selSandik.toplam_secmen > 0 && form.kullanilan_oy > selSandik.toplam_secmen;
+  const effectiveTS = selSandik?.toplam_secmen_locked ? (selSandik?.toplam_secmen ?? 0) : form.toplam_secmen;
+  const tsHata = !!selSandik && effectiveTS > 0 && form.kullanilan_oy > effectiveTS;
 
   const submit = async () => {
     if (!user || !selSandik) return;
     if (hata) { toast.error("Parti oyları + geçersiz oy, kullanılan oydan büyük olamaz."); return; }
-    if (tsHata) { toast.error(`Kullanılan oy, toplam seçmen sayısını (${selSandik.toplam_secmen}) geçemez.`); return; }
+    if (tsHata) { toast.error(`Kullanılan oy, toplam seçmen sayısını (${effectiveTS}) geçemez.`); return; }
 
     setBusy(true);
+    if (!selSandik.toplam_secmen_locked && form.toplam_secmen !== selSandik.toplam_secmen) {
+      const { error: tsErr } = await supabase.from("sandiklar").update({ toplam_secmen: form.toplam_secmen }).eq("id", selSandik.id);
+      if (tsErr) { setBusy(false); toast.error(tsErr.message); return; }
+      setSandiklar((prev) => prev.map((x) => x.id === selSandik.id ? { ...x, toplam_secmen: form.toplam_secmen } : x));
+    }
     let sId = sonucId;
     if (!sId) {
       const { data, error } = await supabase.from("sandik_sonuclari").insert({
@@ -176,11 +182,13 @@ const MusahitPanel = () => {
                   <div>
                     <Label>Toplam Seçmen</Label>
                     <NumberInput
-                      value={selSandik.toplam_secmen}
-                      onChange={() => { /* readonly via UI; updates via lock */ }}
-                      disabled
+                      value={form.toplam_secmen}
+                      onChange={(v) => setForm({ ...form, toplam_secmen: v })}
+                      disabled={selSandik.toplam_secmen_locked}
                     />
-                    <p className="text-[11px] text-muted-foreground mt-1">Süperadmin tanımlar.</p>
+                    <p className="text-[11px] text-muted-foreground mt-1">
+                      {selSandik.toplam_secmen_locked ? "Süperadmin tarafından kilitlendi." : "Düzenleyebilirsiniz."}
+                    </p>
                   </div>
                   <div>
                     <Label>Kullanılan Oy</Label>
@@ -218,7 +226,7 @@ const MusahitPanel = () => {
                   <div className="flex justify-between"><span>Kullanılan Oy:</span><span className="font-medium">{form.kullanilan_oy}</span></div>
                   <div className="flex justify-between font-semibold mt-1"><span>Fark:</span><span>{fark}</span></div>
                   {hata && <p className="mt-2">⚠ Parti oyları + geçersiz oy, kullanılan oydan büyük olamaz!</p>}
-                  {tsHata && <p className="mt-2">⚠ Kullanılan oy, toplam seçmen sayısını ({selSandik.toplam_secmen}) geçemez!</p>}
+                  {tsHata && <p className="mt-2">⚠ Kullanılan oy, toplam seçmen sayısını ({effectiveTS}) geçemez!</p>}
                 </div>
 
                 <Button onClick={submit} disabled={busy || hata || tsHata} className="w-full">
