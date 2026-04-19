@@ -69,14 +69,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) return { error: "Kullanıcı adı veya şifre hatalı." };
 
-    // increment_login & lock check
-    const { data: incData } = await supabase.rpc("increment_login");
-    const row = Array.isArray(incData) ? incData[0] : incData;
-    if (row?.role === "musahit" && row?.is_locked) {
-      // already at limit -> sign out
-      await supabase.auth.signOut();
-      return { error: "Maksimum giriş hakkınız (3) doldu. Süperadmin ile iletişime geçin." };
-    }
+    // increment login counter (no lock enforcement)
+    await supabase.rpc("increment_login");
     await loadProfileAndRole(data.user.id);
     return {};
   };

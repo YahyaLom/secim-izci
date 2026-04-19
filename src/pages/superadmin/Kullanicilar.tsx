@@ -199,7 +199,7 @@ const Kullanicilar = () => {
                   {assigned.map((sid) => <li key={sid}>{sandikLabel(sid)}</li>)}
                 </ul>
               ) : <p className="text-xs text-muted-foreground">Atanmış sandık yok.</p>}
-              <p><span className="text-muted-foreground">Giriş Sayısı: </span>{p.login_count}/3</p>
+              <p><span className="text-muted-foreground">Giriş Sayısı: </span>{p.login_count}</p>
             </>
           )}
           <div className="flex flex-wrap gap-2 pt-2">
