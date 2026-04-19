@@ -86,9 +86,14 @@ const MusahitPanel = () => {
   const submit = async () => {
     if (!user || !selSandik) return;
     if (hata) { toast.error("Parti oyları + geçersiz oy, kullanılan oydan büyük olamaz."); return; }
-    if (tsHata) { toast.error(`Kullanılan oy, toplam seçmen sayısını (${selSandik.toplam_secmen}) geçemez.`); return; }
+    if (tsHata) { toast.error(`Kullanılan oy, toplam seçmen sayısını (${effectiveTS}) geçemez.`); return; }
 
     setBusy(true);
+    if (!selSandik.toplam_secmen_locked && form.toplam_secmen !== selSandik.toplam_secmen) {
+      const { error: tsErr } = await supabase.from("sandiklar").update({ toplam_secmen: form.toplam_secmen }).eq("id", selSandik.id);
+      if (tsErr) { setBusy(false); toast.error(tsErr.message); return; }
+      setSandiklar((prev) => prev.map((x) => x.id === selSandik.id ? { ...x, toplam_secmen: form.toplam_secmen } : x));
+    }
     let sId = sonucId;
     if (!sId) {
       const { data, error } = await supabase.from("sandik_sonuclari").insert({
