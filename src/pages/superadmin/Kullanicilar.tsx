@@ -242,7 +242,7 @@ const Kullanicilar = () => {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div><Label>Kullanıcı Adı</Label><Input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value.toLowerCase() })} /></div>
                 <div><Label>Şifre</Label><Input value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="En az 6 karakter" /></div>
               </div>
@@ -251,7 +251,7 @@ const Kullanicilar = () => {
               {form.role === "musahit" && (
                 <div className="space-y-2 border-t pt-3">
                   <Label className="text-sm font-semibold">Atanacak Sandık(lar)</Label>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <Select value={form.fIl || "_"} onValueChange={(v) => setForm({ ...form, fIl: v === "_" ? "" : v, fIlce: "", fOkul: "" })}>
                       <SelectTrigger><SelectValue placeholder="İl" /></SelectTrigger>
                       <SelectContent className="max-h-60"><SelectItem value="_">Tüm İller</SelectItem>

@@ -151,10 +151,10 @@ const Cografya = () => {
         ) : (
           <div className="grid gap-2 sm:grid-cols-2">
             {filtered.map((ilce) => (
-              <div key={ilce.id} className="flex items-center justify-between p-3 bg-card border rounded-lg">
-                <button className="flex-1 text-left font-medium min-w-0 truncate" onClick={() => openIlce(ilce)}>{ilce.ad}</button>
-                <Button size="icon" variant="ghost" onClick={() => removeIlce(ilce.id)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
-                <Button size="icon" variant="ghost" onClick={() => openIlce(ilce)}><ChevronRight className="w-4 h-4" /></Button>
+              <div key={ilce.id} className="flex items-center gap-1 p-2 sm:p-3 bg-card border rounded-lg">
+                <button className="flex-1 text-left font-medium min-w-0 truncate text-sm sm:text-base py-1" onClick={() => openIlce(ilce)}>{ilce.ad}</button>
+                <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={() => removeIlce(ilce.id)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
+                <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={() => openIlce(ilce)}><ChevronRight className="w-4 h-4" /></Button>
               </div>
             ))}
           </div>
@@ -186,10 +186,10 @@ const Cografya = () => {
         ) : (
           <div className="grid gap-2">
             {filtered.map((o) => (
-              <div key={o.id} className="flex items-center justify-between p-3 bg-card border rounded-lg gap-2">
-                <button className="flex-1 text-left font-medium min-w-0 truncate" onClick={() => openOkul(o)}>{o.ad}</button>
-                <Button size="icon" variant="ghost" onClick={() => removeOkul(o.id)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
-                <Button size="icon" variant="ghost" onClick={() => openOkul(o)}><ChevronRight className="w-4 h-4" /></Button>
+              <div key={o.id} className="flex items-center p-2 sm:p-3 bg-card border rounded-lg gap-1">
+                <button className="flex-1 text-left font-medium min-w-0 truncate text-sm sm:text-base py-1" onClick={() => openOkul(o)}>{o.ad}</button>
+                <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={() => removeOkul(o.id)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
+                <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={() => openOkul(o)}><ChevronRight className="w-4 h-4" /></Button>
               </div>
             ))}
           </div>
@@ -229,19 +229,19 @@ const Cografya = () => {
       ) : (
         <div className="grid gap-2">
           {filtered.map((s) => (
-            <div key={s.id} className="flex items-center justify-between p-3 bg-card border rounded-lg gap-2 flex-wrap">
-              <div className="min-w-0">
-                <p className="font-medium">Sandık No: <span className="font-mono">{s.sandik_no}</span></p>
+            <div key={s.id} className="flex items-center justify-between p-2 sm:p-3 bg-card border rounded-lg gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="font-medium text-sm sm:text-base">Sandık: <span className="font-mono">{s.sandik_no}</span></p>
                 <p className="text-xs text-muted-foreground">
                   Seçmen: {s.toplam_secmen.toLocaleString("tr")}
                   {s.toplam_secmen_locked && <span className="ml-2 inline-flex items-center text-warning"><Lock className="w-3 h-3 mr-1" /> Kilitli</span>}
                 </p>
               </div>
-              <div className="flex items-center gap-1">
-                <Button size="sm" variant="ghost" onClick={() => toggleLock(s)} title={s.toplam_secmen_locked ? "Kilidi aç" : "Kilitle"}>
+              <div className="flex items-center gap-0.5 shrink-0">
+                <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => toggleLock(s)} title={s.toplam_secmen_locked ? "Kilidi aç" : "Kilitle"}>
                   <Lock className={`w-4 h-4 ${s.toplam_secmen_locked ? "text-warning" : "text-muted-foreground"}`} />
                 </Button>
-                <Button size="icon" variant="ghost" onClick={() => removeSandik(s.id)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
+                <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => removeSandik(s.id)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
               </div>
             </div>
           ))}
