@@ -182,11 +182,13 @@ const MusahitPanel = () => {
                   <div>
                     <Label>Toplam Seçmen</Label>
                     <NumberInput
-                      value={selSandik.toplam_secmen}
-                      onChange={() => { /* readonly via UI; updates via lock */ }}
-                      disabled
+                      value={form.toplam_secmen}
+                      onChange={(v) => setForm({ ...form, toplam_secmen: v })}
+                      disabled={selSandik.toplam_secmen_locked}
                     />
-                    <p className="text-[11px] text-muted-foreground mt-1">Süperadmin tanımlar.</p>
+                    <p className="text-[11px] text-muted-foreground mt-1">
+                      {selSandik.toplam_secmen_locked ? "Süperadmin tarafından kilitlendi." : "Düzenleyebilirsiniz."}
+                    </p>
                   </div>
                   <div>
                     <Label>Kullanılan Oy</Label>
