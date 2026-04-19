@@ -157,7 +157,7 @@ const Ozet = () => {
             ) : (
               <ResponsiveContainer>
                 <PieChart>
-                  <Pie data={partiData.filter((p) => p.oy > 0)} dataKey="oy" nameKey="name" outerRadius={90} label={(e: any) => `${e.name} %${(e.oran ?? 0).toFixed(1)}`}>
+                  <Pie data={partiData.filter((p) => p.oy > 0)} dataKey="oy" nameKey="name" outerRadius="70%" label={(e: any) => `${e.name} %${(e.oran ?? 0).toFixed(1)}`}>
                     {partiData.filter((p) => p.oy > 0).map((p) => <Cell key={p.id} fill={p.renk} />)}
                   </Pie>
                   <Tooltip formatter={(v: number) => v.toLocaleString("tr")} />
@@ -252,15 +252,17 @@ const SandikListesi = () => {
           const giren = son?.giren_user_id ? ds.profiles[son.giren_user_id] : null;
           return (
             <Card key={s.id}>
-              <CardContent className="py-3 flex items-center justify-between gap-2 flex-wrap">
-                <div className="min-w-0">
+              <CardContent className="py-3 flex items-center justify-between gap-2">
+                <div className="min-w-0 flex-1">
                   <p className="font-medium text-sm truncate">{il?.ad} / {i?.ad} / {o?.ad}</p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-muted-foreground break-words">
                     Sandık #{s.sandik_no} · Seçmen: {s.toplam_secmen}
                     {son ? <> · Kullanılan: {son.kullanilan_oy} · Geçersiz: {son.gecersiz_oy}{giren && <> · Giren: {giren.full_name || giren.username}</>}</> : <> · <span className="text-warning">Veri girilmedi</span></>}
                   </p>
                 </div>
-                <Button size="sm" variant="outline" onClick={() => navigate(`/admin/sandiklar/${s.id}`)}><Pencil className="w-3 h-3 mr-1" /> Düzenle</Button>
+                <Button size="sm" variant="outline" className="shrink-0" onClick={() => navigate(`/admin/sandiklar/${s.id}`)}>
+                  <Pencil className="w-3 h-3 sm:mr-1" /><span className="hidden sm:inline">Düzenle</span>
+                </Button>
               </CardContent>
             </Card>
           );
@@ -377,10 +379,10 @@ const SandikDuzenle = () => {
 
 const KpiCard = ({ icon, label, value, extra }: { icon: React.ReactNode; label: string; value: string; extra?: string }) => (
   <Card>
-    <CardContent className="pt-6">
-      <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">{icon} {label}</div>
-      <p className="text-2xl font-bold tabular-nums">{value}</p>
-      {extra && <p className="text-xs text-muted-foreground mt-1">{extra}</p>}
+    <CardContent className="p-3 sm:p-6 sm:pt-6">
+      <div className="flex items-center gap-1.5 text-muted-foreground text-[11px] sm:text-xs mb-1">{icon} <span className="truncate">{label}</span></div>
+      <p className="text-lg sm:text-2xl font-bold tabular-nums break-all">{value}</p>
+      {extra && <p className="text-[10px] sm:text-xs text-muted-foreground mt-1">{extra}</p>}
     </CardContent>
   </Card>
 );

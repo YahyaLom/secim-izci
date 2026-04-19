@@ -62,7 +62,7 @@ export const AppShell = ({ title, nav, children }: { title: string; nav: NavItem
           </nav>
         )}
       </header>
-      <main className="container flex-1 py-4 md:py-8">{children}</main>
+      <main className="container flex-1 py-3 px-3 sm:px-6 md:py-8">{children}</main>
     </div>
   );
 };
