@@ -4,12 +4,14 @@ import SuperadminPartiler from "./superadmin/Partiler";
 import SuperadminCografya from "./superadmin/Cografya";
 import SuperadminKullanicilar from "./superadmin/Kullanicilar";
 import SuperadminAyarlar from "./superadmin/Ayarlar";
+import SuperadminSonuclar from "./superadmin/Sonuclar";
 
 const SuperadminPanel = () => {
   const nav = [
     { to: "/superadmin/partiler", label: "Partiler" },
     { to: "/superadmin/cografya", label: "İl/İlçe/Okul" },
     { to: "/superadmin/kullanicilar", label: "Kullanıcılar" },
+    { to: "/superadmin/sonuclar", label: "Sonuçlar" },
     { to: "/superadmin/ayarlar", label: "Ayarlar" },
   ];
   return (
@@ -19,6 +21,7 @@ const SuperadminPanel = () => {
         <Route path="partiler" element={<SuperadminPartiler />} />
         <Route path="cografya" element={<SuperadminCografya />} />
         <Route path="kullanicilar" element={<SuperadminKullanicilar />} />
+        <Route path="sonuclar/*" element={<SuperadminSonuclar />} />
         <Route path="ayarlar" element={<SuperadminAyarlar />} />
       </Routes>
     </AppShell>
