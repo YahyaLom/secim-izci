@@ -78,10 +78,10 @@ const Cografya = () => {
       okul_id: selOkul.id,
       sandik_no: form.sandik_no.trim(),
       toplam_secmen: form.toplam_secmen,
-      toplam_secmen_locked: form.toplam_secmen_locked && form.toplam_secmen > 0,
+      toplam_secmen_locked: form.toplam_secmen > 0, // otomatik kilit
     });
     if (error) return toast.error(error.message);
-    toast.success("Sandık eklendi");
+    toast.success(form.toplam_secmen > 0 ? "Sandık eklendi (seçmen kilitli)" : "Sandık eklendi");
     setOpen(false); resetForm();
     loadSandiklar(selOkul.id);
   };
