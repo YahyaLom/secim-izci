@@ -286,7 +286,7 @@ const AdminDashboard = () => {
       <Routes>
         <Route index element={<Ozet />} />
         <Route path="sandiklar" element={<SandikListesi />} />
-        <Route path="sandiklar/:id" element={<SandikDuzenle />} />
+        
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Routes>
     </AppShell>
