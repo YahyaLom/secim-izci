@@ -110,16 +110,27 @@ const Kullanicilar = () => {
     setPwdOpen(null); setNewPwd(""); load();
   };
 
-  // Mevcut müşahitin sandık atamalarını güncelle
+  // Mevcut müşahitin sandık atamalarını güncelle (otomatik devralma YOK)
   const updateAssignments = async (uid: string, newIds: string[]) => {
     const current = new Set(musahitSandik[uid] ?? []);
     const next = new Set(newIds);
     const toAdd = [...next].filter((x) => !current.has(x));
     const toRemove = [...current].filter((x) => !next.has(x));
     if (toAdd.length) {
-      // Bir sandık yalnızca tek müşahite atanabilir: önce başka müşahitlerden devral
-      const { error: delErr } = await supabase.from("musahit_sandik").delete().in("sandik_id", toAdd).neq("user_id", uid);
-      if (delErr) return toast.error(delErr.message);
+      const conflicts = toAdd.filter((sid) => {
+        for (const [otherUid, list] of Object.entries(musahitSandik)) {
+          if (otherUid !== uid && list.includes(sid)) return true;
+        }
+        return false;
+      });
+      if (conflicts.length) {
+        const nos = conflicts.map((sid) => {
+          const s = sandiklar.find((x) => x.id === sid);
+          return s ? `#${s.sandik_no}` : sid;
+        }).join(", ");
+        toast.error(`Şu sandık(lar) zaten başka bir müşahite atanmış: ${nos}. Önce diğer kullanıcıdan kaldırın.`);
+        return;
+      }
       const { error } = await supabase.from("musahit_sandik").insert(toAdd.map((sid) => ({ user_id: uid, sandik_id: sid })));
       if (error) return toast.error(error.message);
     }
