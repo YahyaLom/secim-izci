@@ -240,9 +240,9 @@ const Kullanicilar = () => {
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h2 className="text-2xl font-semibold">Kullanıcılar</h2>
-        <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) setForm({ username: "", password: "", full_name: "", role: tab, sandik_ids: [], fIl: "", fIlce: "", fOkul: "", sandikSearch: "" }); }}>
+        <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) setForm({ username: "", password: "", full_name: "", role: tab === "admin" ? "admin" : "musahit", sandik_ids: [], fIl: "", fIlce: "", fOkul: "", sandikSearch: "" }); }}>
           <DialogTrigger asChild>
-            <Button onClick={() => setForm((f) => ({ ...f, role: tab }))}><Plus className="w-4 h-4 mr-1" /> Yeni Kullanıcı</Button>
+            <Button onClick={() => setForm((f) => ({ ...f, role: tab === "admin" ? "admin" : "musahit" }))}><Plus className="w-4 h-4 mr-1" /> Yeni Kullanıcı</Button>
           </DialogTrigger>
           <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
             <DialogHeader><DialogTitle>Yeni Kullanıcı</DialogTitle></DialogHeader>
