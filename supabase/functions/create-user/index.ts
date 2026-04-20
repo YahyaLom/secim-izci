@@ -66,6 +66,9 @@ Deno.serve(async (req) => {
     if (rErr) throw rErr;
 
     if (role === "musahit" && sandik_ids && sandik_ids.length > 0) {
+      // Bir sandık yalnızca tek müşahite atanabilir: önce diğer atamaları temizle
+      const { error: dErr } = await admin.from("musahit_sandik").delete().in("sandik_id", sandik_ids);
+      if (dErr) throw dErr;
       const rows = sandik_ids.map((sid) => ({ user_id: uid, sandik_id: sid }));
       const { error: aErr } = await admin.from("musahit_sandik").insert(rows);
       if (aErr) throw aErr;
