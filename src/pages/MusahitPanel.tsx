@@ -162,34 +162,8 @@ const MusahitPanel = () => {
             </div>
             {selSandik && (
               <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="font-semibold truncate">{selSandik.okul_ad} • Sandık #{selSandik.sandik_no}</p>
-                    <p className="text-sm text-muted-foreground">{selSandik.il_ad} / {selSandik.ilce_ad}</p>
-                  </div>
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button variant="outline" size="sm" className="shrink-0 text-destructive hover:text-destructive">
-                        <Trash2 className="w-4 h-4 sm:mr-1" />
-                        <span className="hidden sm:inline">Listemden Sil</span>
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Sandığı listenizden silmek istiyor musunuz?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          #{selSandik.sandik_no} — {selSandik.okul_ad} sandığı atamanız kaldırılacak. Girdiğiniz oy verileri silinmez, ancak bu sandığı tekrar göremez ve düzenleyemezsiniz. Yeniden eklenmesi için süperadmin ile iletişime geçmeniz gerekir.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Vazgeç</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => removeAssignment(selSandik.id)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-                          Evet, Sil
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                </div>
+                <p className="font-semibold truncate">{selSandik.okul_ad} • Sandık #{selSandik.sandik_no}</p>
+                <p className="text-sm text-muted-foreground">{selSandik.il_ad} / {selSandik.ilce_ad}</p>
                 <div className="mt-2 flex gap-2 flex-wrap">
                   <Badge variant="secondary">Giriş: {profile?.login_count ?? 0}</Badge>
                   {readonly && <Badge variant="outline"><Lock className="w-3 h-3 mr-1" /> Salt Okunur</Badge>}
