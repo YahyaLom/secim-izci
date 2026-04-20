@@ -117,6 +117,9 @@ const Kullanicilar = () => {
     const toAdd = [...next].filter((x) => !current.has(x));
     const toRemove = [...current].filter((x) => !next.has(x));
     if (toAdd.length) {
+      // Bir sandık yalnızca tek müşahite atanabilir: önce başka müşahitlerden devral
+      const { error: delErr } = await supabase.from("musahit_sandik").delete().in("sandik_id", toAdd).neq("user_id", uid);
+      if (delErr) return toast.error(delErr.message);
       const { error } = await supabase.from("musahit_sandik").insert(toAdd.map((sid) => ({ user_id: uid, sandik_id: sid })));
       if (error) return toast.error(error.message);
     }
