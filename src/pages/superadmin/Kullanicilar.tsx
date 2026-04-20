@@ -83,7 +83,7 @@ const Kullanicilar = () => {
     if (error || !data?.ok) { toast.error(data?.error || error?.message || "Hata"); return; }
     toast.success("Kullanıcı oluşturuldu");
     setOpen(false);
-    setForm({ username: "", password: "", full_name: "", role: tab, sandik_ids: [], fIl: "", fIlce: "", fOkul: "", sandikSearch: "" });
+    setForm({ username: "", password: "", full_name: "", role: tab === "admin" ? "admin" : "musahit", sandik_ids: [], fIl: "", fIlce: "", fOkul: "", sandikSearch: "" });
     load();
   };
 
