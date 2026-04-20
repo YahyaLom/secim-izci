@@ -126,22 +126,6 @@ const MusahitPanel = () => {
     loadSonuc();
   };
 
-  const removeAssignment = async (sandikId: string) => {
-    if (!user) return;
-    const { error } = await supabase
-      .from("musahit_sandik")
-      .delete()
-      .eq("user_id", user.id)
-      .eq("sandik_id", sandikId);
-    if (error) { toast.error(error.message); return; }
-    toast.success("Sandık listenizden kaldırıldı");
-    const newList = sandiklar.filter((s) => s.id !== sandikId);
-    setSandiklar(newList);
-    if (selSandikId === sandikId) {
-      setSelSandikId(newList[0]?.id ?? null);
-      setSonucId(null);
-    }
-  };
 
   if (sandiklar.length === 0) {
     return (
