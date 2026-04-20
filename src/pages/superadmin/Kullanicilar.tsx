@@ -28,7 +28,7 @@ const Kullanicilar = () => {
   const [musahitSandik, setMusahitSandik] = useState<Record<string, string[]>>({}); // user_id -> sandik_id[]
   const [showPwd, setShowPwd] = useState<Record<string, boolean>>({});
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"musahit" | "admin">("musahit");
+  const [tab, setTab] = useState<"musahit" | "admin" | "atamalar">("musahit");
   const [form, setForm] = useState({
     username: "", password: "", full_name: "",
     role: "musahit" as "admin" | "musahit",
