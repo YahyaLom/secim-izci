@@ -9,7 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { NumberInput } from "@/components/NumberInput";
 import { toast } from "sonner";
-import { CheckCircle2, Lock, School, Save } from "lucide-react";
+import { CheckCircle2, Lock, School, Save, Trash2 } from "lucide-react";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
 interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; logo_url?: string | null; }
 interface SandikInfo {
@@ -126,6 +127,23 @@ const MusahitPanel = () => {
     loadSonuc();
   };
 
+  const removeAssignment = async (sandikId: string) => {
+    if (!user) return;
+    const { error } = await supabase
+      .from("musahit_sandik")
+      .delete()
+      .eq("user_id", user.id)
+      .eq("sandik_id", sandikId);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Sandık listenizden kaldırıldı");
+    const newList = sandiklar.filter((s) => s.id !== sandikId);
+    setSandiklar(newList);
+    if (selSandikId === sandikId) {
+      setSelSandikId(newList[0]?.id ?? null);
+      setSonucId(null);
+    }
+  };
+
   if (sandiklar.length === 0) {
     return (
       <AppShell title="Müşahit Paneli" nav={[]}>
@@ -161,10 +179,36 @@ const MusahitPanel = () => {
             </div>
             {selSandik && (
               <div>
-                <p className="font-semibold">{selSandik.okul_ad} • Sandık #{selSandik.sandik_no}</p>
-                <p className="text-sm text-muted-foreground">{selSandik.il_ad} / {selSandik.ilce_ad}</p>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-semibold truncate">{selSandik.okul_ad} • Sandık #{selSandik.sandik_no}</p>
+                    <p className="text-sm text-muted-foreground">{selSandik.il_ad} / {selSandik.ilce_ad}</p>
+                  </div>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button variant="outline" size="sm" className="shrink-0 text-destructive hover:text-destructive">
+                        <Trash2 className="w-4 h-4 sm:mr-1" />
+                        <span className="hidden sm:inline">Listemden Sil</span>
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Sandığı listenizden silmek istiyor musunuz?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          #{selSandik.sandik_no} — {selSandik.okul_ad} sandığı atamanız kaldırılacak. Girdiğiniz oy verileri silinmez, ancak bu sandığı tekrar göremez ve düzenleyemezsiniz. Yeniden eklenmesi için süperadmin ile iletişime geçmeniz gerekir.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Vazgeç</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => removeAssignment(selSandik.id)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                          Evet, Sil
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </div>
                 <div className="mt-2 flex gap-2 flex-wrap">
-                  <Badge variant="secondary">Giriş Hakkı: {profile?.login_count ?? 0}/3</Badge>
+                  <Badge variant="secondary">Giriş: {profile?.login_count ?? 0}</Badge>
                   {readonly && <Badge variant="outline"><Lock className="w-3 h-3 mr-1" /> Salt Okunur</Badge>}
                   {selSandik.toplam_secmen_locked && <Badge variant="outline"><Lock className="w-3 h-3 mr-1" /> Seçmen sayısı kilitli</Badge>}
                 </div>
