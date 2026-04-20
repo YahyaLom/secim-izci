@@ -28,7 +28,7 @@ const Kullanicilar = () => {
   const [musahitSandik, setMusahitSandik] = useState<Record<string, string[]>>({}); // user_id -> sandik_id[]
   const [showPwd, setShowPwd] = useState<Record<string, boolean>>({});
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"musahit" | "admin">("musahit");
+  const [tab, setTab] = useState<"musahit" | "admin" | "atamalar">("musahit");
   const [form, setForm] = useState({
     username: "", password: "", full_name: "",
     role: "musahit" as "admin" | "musahit",
@@ -83,7 +83,7 @@ const Kullanicilar = () => {
     if (error || !data?.ok) { toast.error(data?.error || error?.message || "Hata"); return; }
     toast.success("Kullanıcı oluşturuldu");
     setOpen(false);
-    setForm({ username: "", password: "", full_name: "", role: tab, sandik_ids: [], fIl: "", fIlce: "", fOkul: "", sandikSearch: "" });
+    setForm({ username: "", password: "", full_name: "", role: tab === "admin" ? "admin" : "musahit", sandik_ids: [], fIl: "", fIlce: "", fOkul: "", sandikSearch: "" });
     load();
   };
 
@@ -110,16 +110,27 @@ const Kullanicilar = () => {
     setPwdOpen(null); setNewPwd(""); load();
   };
 
-  // Mevcut müşahitin sandık atamalarını güncelle
+  // Mevcut müşahitin sandık atamalarını güncelle (otomatik devralma YOK)
   const updateAssignments = async (uid: string, newIds: string[]) => {
     const current = new Set(musahitSandik[uid] ?? []);
     const next = new Set(newIds);
     const toAdd = [...next].filter((x) => !current.has(x));
     const toRemove = [...current].filter((x) => !next.has(x));
     if (toAdd.length) {
-      // Bir sandık yalnızca tek müşahite atanabilir: önce başka müşahitlerden devral
-      const { error: delErr } = await supabase.from("musahit_sandik").delete().in("sandik_id", toAdd).neq("user_id", uid);
-      if (delErr) return toast.error(delErr.message);
+      const conflicts = toAdd.filter((sid) => {
+        for (const [otherUid, list] of Object.entries(musahitSandik)) {
+          if (otherUid !== uid && list.includes(sid)) return true;
+        }
+        return false;
+      });
+      if (conflicts.length) {
+        const nos = conflicts.map((sid) => {
+          const s = sandiklar.find((x) => x.id === sid);
+          return s ? `#${s.sandik_no}` : sid;
+        }).join(", ");
+        toast.error(`Şu sandık(lar) zaten başka bir müşahite atanmış: ${nos}. Önce diğer kullanıcıdan kaldırın.`);
+        return;
+      }
       const { error } = await supabase.from("musahit_sandik").insert(toAdd.map((sid) => ({ user_id: uid, sandik_id: sid })));
       if (error) return toast.error(error.message);
     }
@@ -229,9 +240,9 @@ const Kullanicilar = () => {
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h2 className="text-2xl font-semibold">Kullanıcılar</h2>
-        <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) setForm({ username: "", password: "", full_name: "", role: tab, sandik_ids: [], fIl: "", fIlce: "", fOkul: "", sandikSearch: "" }); }}>
+        <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) setForm({ username: "", password: "", full_name: "", role: tab === "admin" ? "admin" : "musahit", sandik_ids: [], fIl: "", fIlce: "", fOkul: "", sandikSearch: "" }); }}>
           <DialogTrigger asChild>
-            <Button onClick={() => setForm((f) => ({ ...f, role: tab }))}><Plus className="w-4 h-4 mr-1" /> Yeni Kullanıcı</Button>
+            <Button onClick={() => setForm((f) => ({ ...f, role: tab === "admin" ? "admin" : "musahit" }))}><Plus className="w-4 h-4 mr-1" /> Yeni Kullanıcı</Button>
           </DialogTrigger>
           <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
             <DialogHeader><DialogTitle>Yeni Kullanıcı</DialogTitle></DialogHeader>
@@ -305,9 +316,10 @@ const Kullanicilar = () => {
       </div>
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
-        <TabsList className="grid w-full grid-cols-2 max-w-md">
+        <TabsList className="grid w-full grid-cols-3 max-w-xl">
           <TabsTrigger value="musahit">Müşahitler ({musahitList.length})</TabsTrigger>
           <TabsTrigger value="admin">Adminler ({adminList.length})</TabsTrigger>
+          <TabsTrigger value="atamalar">Sandık Atamaları</TabsTrigger>
         </TabsList>
         <TabsContent value="musahit" className="space-y-3 mt-4">
           {musahitList.length === 0 ? (
@@ -318,6 +330,20 @@ const Kullanicilar = () => {
           {adminList.length === 0 ? (
             <Card><CardContent className="py-10 text-center text-muted-foreground">Henüz admin yok.</CardContent></Card>
           ) : adminList.map(renderUserCard)}
+        </TabsContent>
+        <TabsContent value="atamalar" className="mt-4">
+          <AtamalarView
+            sandiklar={sandiklar}
+            musahitSandik={musahitSandik}
+            profiles={profiles}
+            onUnassign={async (uid, sid) => {
+              if (!confirm("Bu atama kaldırılsın mı?")) return;
+              const { error } = await supabase.from("musahit_sandik").delete().eq("user_id", uid).eq("sandik_id", sid);
+              if (error) return toast.error(error.message);
+              toast.success("Atama kaldırıldı");
+              load();
+            }}
+          />
         </TabsContent>
       </Tabs>
 
@@ -371,6 +397,96 @@ const AssignDialog = ({ uid, current, sandiklar, onSave }: {
         <DialogFooter><Button onClick={() => { onSave(ids); setOpen(false); }}>Kaydet</Button></DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+};
+
+const AtamalarView = ({ sandiklar, musahitSandik, profiles, onUnassign }: {
+  sandiklar: SandikFlat[];
+  musahitSandik: Record<string, string[]>;
+  profiles: Profile[];
+  onUnassign: (uid: string, sid: string) => void;
+}) => {
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<"all" | "assigned" | "unassigned">("all");
+  // sandik_id -> user_id ters lookup
+  const reverse = useMemo(() => {
+    const m = new Map<string, string>();
+    Object.entries(musahitSandik).forEach(([uid, list]) => list.forEach((sid) => m.set(sid, uid)));
+    return m;
+  }, [musahitSandik]);
+  const profileById = useMemo(() => {
+    const m = new Map<string, Profile>();
+    profiles.forEach((p) => m.set(p.user_id, p));
+    return m;
+  }, [profiles]);
+
+  const filtered = useMemo(() => {
+    const q = search.toLocaleLowerCase("tr");
+    return sandiklar.filter((s) => {
+      const uid = reverse.get(s.id);
+      if (filter === "assigned" && !uid) return false;
+      if (filter === "unassigned" && uid) return false;
+      if (!q) return true;
+      const prof = uid ? profileById.get(uid) : null;
+      return (
+        s.sandik_no.toLocaleLowerCase("tr").includes(q) ||
+        s.okul_ad.toLocaleLowerCase("tr").includes(q) ||
+        s.ilce_ad.toLocaleLowerCase("tr").includes(q) ||
+        s.il_ad.toLocaleLowerCase("tr").includes(q) ||
+        (prof?.username?.toLocaleLowerCase("tr").includes(q) ?? false) ||
+        (prof?.full_name?.toLocaleLowerCase("tr").includes(q) ?? false)
+      );
+    });
+  }, [sandiklar, reverse, profileById, search, filter]);
+
+  const assignedCount = sandiklar.filter((s) => reverse.has(s.id)).length;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2 items-center">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="w-4 h-4 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Input className="pl-8" placeholder="Ara: sandık, okul, ilçe, il, müşahit..." value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+        <Select value={filter} onValueChange={(v) => setFilter(v as any)}>
+          <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tümü ({sandiklar.length})</SelectItem>
+            <SelectItem value="assigned">Atanmış ({assignedCount})</SelectItem>
+            <SelectItem value="unassigned">Atanmamış ({sandiklar.length - assignedCount})</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <Card>
+        <CardContent className="p-0">
+          <div className="divide-y max-h-[60vh] overflow-y-auto">
+            {filtered.length === 0 ? (
+              <p className="p-6 text-center text-sm text-muted-foreground">Kayıt yok.</p>
+            ) : filtered.slice(0, 500).map((s) => {
+              const uid = reverse.get(s.id);
+              const prof = uid ? profileById.get(uid) : null;
+              return (
+                <div key={s.id} className="flex items-center gap-2 p-2 text-sm flex-wrap">
+                  <span className="font-mono text-xs bg-muted px-2 py-0.5 rounded">#{s.sandik_no}</span>
+                  <span className="flex-1 min-w-0 truncate">{s.il_ad}/{s.ilce_ad}/{s.okul_ad}</span>
+                  {prof ? (
+                    <>
+                      <Badge variant="default" className="truncate max-w-[200px]">{prof.full_name || prof.username}</Badge>
+                      <Button size="sm" variant="ghost" className="text-destructive h-7" onClick={() => onUnassign(uid!, s.id)}>
+                        <Trash2 className="w-3 h-3" />
+                      </Button>
+                    </>
+                  ) : (
+                    <Badge variant="outline">Atanmamış</Badge>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          {filtered.length > 500 && <p className="p-2 text-xs text-muted-foreground text-center">İlk 500 sonuç gösteriliyor. Daraltmak için arayın.</p>}
+        </CardContent>
+      </Card>
+    </div>
   );
 };
 

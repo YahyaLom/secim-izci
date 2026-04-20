@@ -66,9 +66,20 @@ Deno.serve(async (req) => {
     if (rErr) throw rErr;
 
     if (role === "musahit" && sandik_ids && sandik_ids.length > 0) {
-      // Bir sandık yalnızca tek müşahite atanabilir: önce diğer atamaları temizle
-      const { error: dErr } = await admin.from("musahit_sandik").delete().in("sandik_id", sandik_ids);
-      if (dErr) throw dErr;
+      // Bir sandık yalnızca tek müşahite atanabilir; otomatik devralma YOK.
+      const { data: existing, error: chkErr } = await admin
+        .from("musahit_sandik")
+        .select("sandik_id, user_id, sandiklar(sandik_no)")
+        .in("sandik_id", sandik_ids);
+      if (chkErr) throw chkErr;
+      if (existing && existing.length > 0) {
+        // Kullanıcı oluşturuldu ama atama yapılamadı; oluşturulanı geri al.
+        await admin.from("user_roles").delete().eq("user_id", uid);
+        await admin.from("profiles").delete().eq("user_id", uid);
+        await admin.auth.admin.deleteUser(uid);
+        const nos = existing.map((r: any) => `#${r.sandiklar?.sandik_no ?? r.sandik_id}`).join(", ");
+        throw new Error(`Şu sandık(lar) zaten başka bir müşahite atanmış: ${nos}. Önce mevcut atamayı kaldırın.`);
+      }
       const rows = sandik_ids.map((sid) => ({ user_id: uid, sandik_id: sid }));
       const { error: aErr } = await admin.from("musahit_sandik").insert(rows);
       if (aErr) throw aErr;
