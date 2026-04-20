@@ -316,9 +316,10 @@ const Kullanicilar = () => {
       </div>
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
-        <TabsList className="grid w-full grid-cols-2 max-w-md">
+        <TabsList className="grid w-full grid-cols-3 max-w-xl">
           <TabsTrigger value="musahit">Müşahitler ({musahitList.length})</TabsTrigger>
           <TabsTrigger value="admin">Adminler ({adminList.length})</TabsTrigger>
+          <TabsTrigger value="atamalar">Sandık Atamaları</TabsTrigger>
         </TabsList>
         <TabsContent value="musahit" className="space-y-3 mt-4">
           {musahitList.length === 0 ? (
@@ -329,6 +330,20 @@ const Kullanicilar = () => {
           {adminList.length === 0 ? (
             <Card><CardContent className="py-10 text-center text-muted-foreground">Henüz admin yok.</CardContent></Card>
           ) : adminList.map(renderUserCard)}
+        </TabsContent>
+        <TabsContent value="atamalar" className="mt-4">
+          <AtamalarView
+            sandiklar={sandiklar}
+            musahitSandik={musahitSandik}
+            profiles={profiles}
+            onUnassign={async (uid, sid) => {
+              if (!confirm("Bu atama kaldırılsın mı?")) return;
+              const { error } = await supabase.from("musahit_sandik").delete().eq("user_id", uid).eq("sandik_id", sid);
+              if (error) return toast.error(error.message);
+              toast.success("Atama kaldırıldı");
+              load();
+            }}
+          />
         </TabsContent>
       </Tabs>
 
