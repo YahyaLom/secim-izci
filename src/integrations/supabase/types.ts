@@ -87,7 +87,7 @@ export type Database = {
           {
             foreignKeyName: "musahit_sandik_sandik_id_fkey"
             columns: ["sandik_id"]
-            isOneToOne: false
+            isOneToOne: true
             referencedRelation: "sandiklar"
             referencedColumns: ["id"]
           },
