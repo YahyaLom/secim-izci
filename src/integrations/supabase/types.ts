@@ -132,6 +132,7 @@ export type Database = {
           oy_sayisi: number
           parti_id: string
           sandik_id: string
+          secim_turu: Database["public"]["Enums"]["secim_turu"]
         }
         Insert: {
           created_at?: string
@@ -139,6 +140,7 @@ export type Database = {
           oy_sayisi?: number
           parti_id: string
           sandik_id: string
+          secim_turu?: Database["public"]["Enums"]["secim_turu"]
         }
         Update: {
           created_at?: string
@@ -146,6 +148,7 @@ export type Database = {
           oy_sayisi?: number
           parti_id?: string
           sandik_id?: string
+          secim_turu?: Database["public"]["Enums"]["secim_turu"]
         }
         Relationships: [
           {
@@ -163,6 +166,33 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      parti_secim_kapsam: {
+        Row: {
+          created_at: string
+          id: string
+          il_id: string | null
+          ilce_id: string | null
+          parti_id: string
+          secim_turu: Database["public"]["Enums"]["secim_turu"]
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          il_id?: string | null
+          ilce_id?: string | null
+          parti_id: string
+          secim_turu: Database["public"]["Enums"]["secim_turu"]
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          il_id?: string | null
+          ilce_id?: string | null
+          parti_id?: string
+          secim_turu?: Database["public"]["Enums"]["secim_turu"]
+        }
+        Relationships: []
       }
       partiler: {
         Row: {
@@ -238,6 +268,7 @@ export type Database = {
           id: string
           kullanilan_oy: number
           sandik_id: string
+          secim_turu: Database["public"]["Enums"]["secim_turu"]
           updated_at: string
         }
         Insert: {
@@ -247,6 +278,7 @@ export type Database = {
           id?: string
           kullanilan_oy?: number
           sandik_id: string
+          secim_turu?: Database["public"]["Enums"]["secim_turu"]
           updated_at?: string
         }
         Update: {
@@ -256,13 +288,14 @@ export type Database = {
           id?: string
           kullanilan_oy?: number
           sandik_id?: string
+          secim_turu?: Database["public"]["Enums"]["secim_turu"]
           updated_at?: string
         }
         Relationships: [
           {
             foreignKeyName: "sandik_sonuclari_sandik_id_fkey"
             columns: ["sandik_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "sandiklar"
             referencedColumns: ["id"]
           },
@@ -354,6 +387,7 @@ export type Database = {
     }
     Enums: {
       app_role: "superadmin" | "admin" | "musahit"
+      secim_turu: "il_belediye" | "ilce_belediye" | "meclis"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -482,6 +516,7 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["superadmin", "admin", "musahit"],
+      secim_turu: ["il_belediye", "ilce_belediye", "meclis"],
     },
   },
 } as const
