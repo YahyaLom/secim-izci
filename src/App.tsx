@@ -13,6 +13,7 @@ import Giris from "./pages/Giris";
 import SuperadminPanel from "./pages/SuperadminPanel";
 import AdminDashboard from "./pages/AdminDashboard";
 import MusahitPanel from "./pages/MusahitPanel";
+import MusahitYoneticiPanel from "./pages/MusahitYoneticiPanel";
 
 const queryClient = new QueryClient();
 
@@ -22,6 +23,7 @@ const RoleHome = () => {
   if (role === "superadmin") return <Navigate to="/superadmin" replace />;
   if (role === "admin") return <Navigate to="/admin" replace />;
   if (role === "musahit") return <Navigate to="/musahit" replace />;
+  if (role === "musahit_yonetici") return <Navigate to="/yonetici" replace />;
   return <Navigate to="/giris" replace />;
 };
 
@@ -50,6 +52,9 @@ const App = () => (
               } />
               <Route path="/musahit" element={
                 <ProtectedRoute roles={["musahit"]}><MusahitPanel /></ProtectedRoute>
+              } />
+              <Route path="/yonetici/*" element={
+                <ProtectedRoute roles={["musahit_yonetici"]}><MusahitYoneticiPanel /></ProtectedRoute>
               } />
               <Route path="*" element={<NotFound />} />
             </Routes>

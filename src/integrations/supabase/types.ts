@@ -93,6 +93,27 @@ export type Database = {
           },
         ]
       }
+      musahit_yonetici_okul: {
+        Row: {
+          created_at: string
+          id: string
+          okul_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          okul_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          okul_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       okullar: {
         Row: {
           ad: string
@@ -384,9 +405,13 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
         }[]
       }
+      is_yonetici_for_sandik: {
+        Args: { _sandik_id: string; _user_id: string }
+        Returns: boolean
+      }
     }
     Enums: {
-      app_role: "superadmin" | "admin" | "musahit"
+      app_role: "superadmin" | "admin" | "musahit" | "musahit_yonetici"
       secim_turu: "il_belediye" | "ilce_belediye" | "meclis"
     }
     CompositeTypes: {
@@ -515,7 +540,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["superadmin", "admin", "musahit"],
+      app_role: ["superadmin", "admin", "musahit", "musahit_yonetici"],
       secim_turu: ["il_belediye", "ilce_belediye", "meclis"],
     },
   },

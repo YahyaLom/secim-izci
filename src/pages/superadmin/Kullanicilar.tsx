@@ -10,82 +10,105 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
-import { Eye, EyeOff, Lock, Plus, RotateCcw, Trash2, Search } from "lucide-react";
+import { Eye, EyeOff, Lock, Plus, RotateCcw, Trash2, Search, Building2 } from "lucide-react";
+
+type AppRoleClient = "superadmin" | "admin" | "musahit" | "musahit_yonetici";
 
 interface Profile {
   id: string; user_id: string; username: string; full_name: string | null;
   login_count: number; is_locked: boolean; plain_password: string | null;
 }
-interface RoleRow { user_id: string; role: "superadmin" | "admin" | "musahit"; }
+interface RoleRow { user_id: string; role: AppRoleClient; }
 interface SandikFlat {
   id: string; sandik_no: string; okul_ad: string; ilce_ad: string; il_ad: string; il_id: string; ilce_id: string; okul_id: string;
+}
+interface OkulFlat {
+  id: string; ad: string; ilce_id: string; ilce_ad: string; il_id: string; il_ad: string;
 }
 
 const Kullanicilar = () => {
   const [profiles, setProfiles] = useState<Profile[]>([]);
-  const [roles, setRoles] = useState<Record<string, string>>({});
+  const [roles, setRoles] = useState<Record<string, AppRoleClient>>({});
   const [sandiklar, setSandiklar] = useState<SandikFlat[]>([]);
-  const [musahitSandik, setMusahitSandik] = useState<Record<string, string[]>>({}); // user_id -> sandik_id[]
+  const [okullar, setOkullar] = useState<OkulFlat[]>([]);
+  const [musahitSandik, setMusahitSandik] = useState<Record<string, string[]>>({});
+  const [yoneticiOkul, setYoneticiOkul] = useState<Record<string, string[]>>({});
   const [showPwd, setShowPwd] = useState<Record<string, boolean>>({});
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"musahit" | "admin" | "atamalar">("musahit");
+  const [tab, setTab] = useState<"musahit" | "yonetici" | "admin" | "atamalar">("musahit");
   const [form, setForm] = useState({
     username: "", password: "", full_name: "",
-    role: "musahit" as "admin" | "musahit",
+    role: "musahit" as Exclude<AppRoleClient, "superadmin">,
     sandik_ids: [] as string[],
+    okul_ids: [] as string[],
     fIl: "", fIlce: "", fOkul: "",
     sandikSearch: "",
+    okulSearch: "",
   });
   const [pwdOpen, setPwdOpen] = useState<string | null>(null);
   const [newPwd, setNewPwd] = useState("");
 
   const load = async () => {
-    const [{ data: p }, { data: r }, { data: s }, { data: ms }] = await Promise.all([
+    const [{ data: p }, { data: r }, { data: s }, { data: o }, { data: ms }, { data: myo }] = await Promise.all([
       supabase.from("profiles").select("*").order("created_at", { ascending: false }),
       supabase.from("user_roles").select("user_id, role"),
       supabase.from("sandiklar").select("id, sandik_no, okul_id, okullar(id, ad, ilce_id, ilceler(id, ad, il_id, iller(id, ad)))").order("sandik_no"),
+      supabase.from("okullar").select("id, ad, ilce_id, ilceler(id, ad, il_id, iller(id, ad))"),
       supabase.from("musahit_sandik").select("user_id, sandik_id"),
+      supabase.from("musahit_yonetici_okul").select("user_id, okul_id"),
     ]);
     setProfiles((p ?? []) as any);
-    const map: Record<string, string> = {};
+    const map: Record<string, AppRoleClient> = {};
     (r as RoleRow[] | null)?.forEach((row) => { map[row.user_id] = row.role; });
     setRoles(map);
     const flat: SandikFlat[] = (s as any[] | null)?.map((x) => ({
-      id: x.id,
-      sandik_no: x.sandik_no,
-      okul_id: x.okul_id,
+      id: x.id, sandik_no: x.sandik_no, okul_id: x.okul_id,
       okul_ad: x.okullar?.ad ?? "",
-      ilce_id: x.okullar?.ilce_id ?? "",
-      ilce_ad: x.okullar?.ilceler?.ad ?? "",
-      il_id: x.okullar?.ilceler?.il_id ?? "",
-      il_ad: x.okullar?.ilceler?.iller?.ad ?? "",
+      ilce_id: x.okullar?.ilce_id ?? "", ilce_ad: x.okullar?.ilceler?.ad ?? "",
+      il_id: x.okullar?.ilceler?.il_id ?? "", il_ad: x.okullar?.ilceler?.iller?.ad ?? "",
     })) ?? [];
     setSandiklar(flat);
+    const okFlat: OkulFlat[] = (o as any[] | null)?.map((x) => ({
+      id: x.id, ad: x.ad,
+      ilce_id: x.ilce_id, ilce_ad: x.ilceler?.ad ?? "",
+      il_id: x.ilceler?.il_id ?? "", il_ad: x.ilceler?.iller?.ad ?? "",
+    })) ?? [];
+    okFlat.sort((a, b) => `${a.il_ad}${a.ilce_ad}${a.ad}`.localeCompare(`${b.il_ad}${b.ilce_ad}${b.ad}`, "tr"));
+    setOkullar(okFlat);
     const msMap: Record<string, string[]> = {};
-    (ms ?? []).forEach((row: any) => {
-      msMap[row.user_id] = msMap[row.user_id] || [];
-      msMap[row.user_id].push(row.sandik_id);
-    });
+    (ms ?? []).forEach((row: any) => { (msMap[row.user_id] = msMap[row.user_id] || []).push(row.sandik_id); });
     setMusahitSandik(msMap);
+    const myoMap: Record<string, string[]> = {};
+    (myo ?? []).forEach((row: any) => { (myoMap[row.user_id] = myoMap[row.user_id] || []).push(row.okul_id); });
+    setYoneticiOkul(myoMap);
   };
   useEffect(() => { load(); }, []);
 
   const create = async () => {
-    if (!form.username || !form.password) { toast.error("Kullanıcı adı ve şifre zorunlu"); return; }
-    if (form.role === "musahit" && form.sandik_ids.length === 0) { toast.error("En az bir sandık seçilmeli"); return; }
+    if (!form.username || !form.password) return toast.error("Kullanıcı adı ve şifre zorunlu");
+    if (form.role === "musahit" && form.sandik_ids.length === 0) return toast.error("En az bir sandık seçilmeli");
+    if (form.role === "musahit_yonetici" && form.okul_ids.length === 0) return toast.error("En az bir okul seçilmeli");
     const { data, error } = await supabase.functions.invoke("create-user", {
       body: {
         username: form.username, password: form.password, full_name: form.full_name,
         role: form.role,
         sandik_ids: form.role === "musahit" ? form.sandik_ids : [],
+        okul_ids: form.role === "musahit_yonetici" ? form.okul_ids : [],
       },
     });
-    if (error || !data?.ok) { toast.error(data?.error || error?.message || "Hata"); return; }
+    if (error || !data?.ok) return toast.error(data?.error || error?.message || "Hata");
     toast.success("Kullanıcı oluşturuldu");
     setOpen(false);
-    setForm({ username: "", password: "", full_name: "", role: tab === "admin" ? "admin" : "musahit", sandik_ids: [], fIl: "", fIlce: "", fOkul: "", sandikSearch: "" });
+    resetForm();
     load();
   };
+
+  const resetForm = () => setForm({
+    username: "", password: "", full_name: "",
+    role: tab === "admin" ? "admin" : tab === "yonetici" ? "musahit_yonetici" : "musahit",
+    sandik_ids: [], okul_ids: [],
+    fIl: "", fIlce: "", fOkul: "", sandikSearch: "", okulSearch: "",
+  });
 
   const remove = async (uid: string) => {
     if (!confirm("Kullanıcı silinsin mi?")) return;
@@ -101,7 +124,7 @@ const Kullanicilar = () => {
   };
 
   const saveNewPwd = async () => {
-    if (!newPwd || newPwd.length < 6) { toast.error("Şifre en az 6 karakter"); return; }
+    if (!newPwd || newPwd.length < 6) return toast.error("Şifre en az 6 karakter");
     const { data, error } = await supabase.functions.invoke("update-user-password", {
       body: { target_user_id: pwdOpen, new_password: newPwd },
     });
@@ -110,8 +133,8 @@ const Kullanicilar = () => {
     setPwdOpen(null); setNewPwd(""); load();
   };
 
-  // Mevcut müşahitin sandık atamalarını güncelle (otomatik devralma YOK)
-  const updateAssignments = async (uid: string, newIds: string[]) => {
+  // Müşahit sandık atamaları (otomatik devralma YOK)
+  const updateSandikAssignments = async (uid: string, newIds: string[]) => {
     const current = new Set(musahitSandik[uid] ?? []);
     const next = new Set(newIds);
     const toAdd = [...next].filter((x) => !current.has(x));
@@ -124,12 +147,9 @@ const Kullanicilar = () => {
         return false;
       });
       if (conflicts.length) {
-        const nos = conflicts.map((sid) => {
-          const s = sandiklar.find((x) => x.id === sid);
-          return s ? `#${s.sandik_no}` : sid;
-        }).join(", ");
-        toast.error(`Şu sandık(lar) zaten başka bir müşahite atanmış: ${nos}. Önce diğer kullanıcıdan kaldırın.`);
-        return;
+        const nos = conflicts.map((sid) => sandiklar.find((x) => x.id === sid))
+          .map((s) => s ? `#${s.sandik_no}` : "?").join(", ");
+        return toast.error(`Şu sandık(lar) zaten başka bir müşahite atanmış: ${nos}.`);
       }
       const { error } = await supabase.from("musahit_sandik").insert(toAdd.map((sid) => ({ user_id: uid, sandik_id: sid })));
       if (error) return toast.error(error.message);
@@ -138,10 +158,29 @@ const Kullanicilar = () => {
       const { error } = await supabase.from("musahit_sandik").delete().eq("user_id", uid).in("sandik_id", toRemove);
       if (error) return toast.error(error.message);
     }
-    toast.success("Atamalar güncellendi");
+    toast.success("Sandık atamaları güncellendi");
     load();
   };
 
+  // Yönetici okul atamaları (aynı okul birden fazla yöneticide olabilir)
+  const updateOkulAssignments = async (uid: string, newIds: string[]) => {
+    const current = new Set(yoneticiOkul[uid] ?? []);
+    const next = new Set(newIds);
+    const toAdd = [...next].filter((x) => !current.has(x));
+    const toRemove = [...current].filter((x) => !next.has(x));
+    if (toAdd.length) {
+      const { error } = await supabase.from("musahit_yonetici_okul").insert(toAdd.map((oid) => ({ user_id: uid, okul_id: oid })));
+      if (error) return toast.error(error.message);
+    }
+    if (toRemove.length) {
+      const { error } = await supabase.from("musahit_yonetici_okul").delete().eq("user_id", uid).in("okul_id", toRemove);
+      if (error) return toast.error(error.message);
+    }
+    toast.success("Okul atamaları güncellendi");
+    load();
+  };
+
+  // ===== Filtreler (sandık seçimi için) =====
   const ilOptions = useMemo(() => {
     const m = new Map<string, string>();
     sandiklar.forEach((s) => m.set(s.il_id, s.il_ad));
@@ -152,7 +191,7 @@ const Kullanicilar = () => {
     sandiklar.filter((s) => !form.fIl || s.il_id === form.fIl).forEach((s) => m.set(s.ilce_id, s.ilce_ad));
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1], "tr"));
   }, [sandiklar, form.fIl]);
-  const okulOptions = useMemo(() => {
+  const okulFilterOptions = useMemo(() => {
     const m = new Map<string, string>();
     sandiklar.filter((s) => (!form.fIl || s.il_id === form.fIl) && (!form.fIlce || s.ilce_id === form.fIlce)).forEach((s) => m.set(s.okul_id, s.okul_ad));
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1], "tr"));
@@ -168,21 +207,44 @@ const Kullanicilar = () => {
         return s.sandik_no.toLocaleLowerCase("tr").includes(q) || s.okul_ad.toLocaleLowerCase("tr").includes(q);
       }
       return true;
-    }).slice(0, 200); // perf
+    }).slice(0, 200);
   }, [sandiklar, form.fIl, form.fIlce, form.fOkul, form.sandikSearch]);
+
+  // Okul listesi (yönetici ataması için)
+  const okulOptionsForCreate = useMemo(() => {
+    return okullar.filter((o) => {
+      if (form.fIl && o.il_id !== form.fIl) return false;
+      if (form.fIlce && o.ilce_id !== form.fIlce) return false;
+      if (form.okulSearch) {
+        const q = form.okulSearch.toLocaleLowerCase("tr");
+        return o.ad.toLocaleLowerCase("tr").includes(q) || o.ilce_ad.toLocaleLowerCase("tr").includes(q) || o.il_ad.toLocaleLowerCase("tr").includes(q);
+      }
+      return true;
+    }).slice(0, 300);
+  }, [okullar, form.fIl, form.fIlce, form.okulSearch]);
 
   const visibleProfiles = profiles.filter((p) => roles[p.user_id] !== "superadmin");
   const adminList = visibleProfiles.filter((p) => roles[p.user_id] === "admin");
   const musahitList = visibleProfiles.filter((p) => roles[p.user_id] === "musahit");
+  const yoneticiList = visibleProfiles.filter((p) => roles[p.user_id] === "musahit_yonetici");
 
   const sandikLabel = (id: string) => {
     const s = sandiklar.find((x) => x.id === id);
     return s ? `${s.il_ad}/${s.ilce_ad}/${s.okul_ad} • #${s.sandik_no}` : id;
   };
+  const okulLabel = (id: string) => {
+    const o = okullar.find((x) => x.id === id);
+    return o ? `${o.il_ad}/${o.ilce_ad}/${o.ad}` : id;
+  };
 
   const renderUserCard = (p: Profile) => {
     const r = roles[p.user_id];
-    const assigned = musahitSandik[p.user_id] ?? [];
+    const assignedSandiklar = musahitSandik[p.user_id] ?? [];
+    const assignedOkullar = yoneticiOkul[p.user_id] ?? [];
+    const sandikCountForYonetici = assignedOkullar.reduce((sum, oid) => sum + sandiklar.filter((s) => s.okul_id === oid).length, 0);
+    const roleLabel = r === "admin" ? "Admin" : r === "musahit_yonetici" ? "Müşahit Yöneticisi" : "Müşahit";
+    const roleVariant = r === "admin" ? "default" : r === "musahit_yonetici" ? "default" : "secondary";
+
     return (
       <Card key={p.id}>
         <CardHeader className="pb-3">
@@ -190,7 +252,7 @@ const Kullanicilar = () => {
             <div className="min-w-0">
               <CardTitle className="text-base flex items-center gap-2 flex-wrap">
                 <span className="truncate">{p.full_name || p.username}</span>
-                <Badge variant={r === "admin" ? "default" : "secondary"}>{r === "admin" ? "Admin" : "Müşahit"}</Badge>
+                <Badge variant={roleVariant as any}>{roleLabel}</Badge>
                 {p.is_locked && <Badge variant="destructive"><Lock className="w-3 h-3 mr-1" /> Kilitli</Badge>}
               </CardTitle>
               <p className="text-xs text-muted-foreground mt-1">@{p.username}</p>
@@ -207,27 +269,39 @@ const Kullanicilar = () => {
           </div>
           {r === "musahit" && (
             <>
-              <p><span className="text-muted-foreground">Atanan Sandık ({assigned.length}): </span></p>
-              {assigned.length > 0 ? (
+              <p><span className="text-muted-foreground">Atanan Sandık ({assignedSandiklar.length}): </span></p>
+              {assignedSandiklar.length > 0 ? (
                 <ul className="text-xs space-y-1 max-h-32 overflow-auto bg-muted/50 rounded p-2">
-                  {assigned.map((sid) => <li key={sid}>{sandikLabel(sid)}</li>)}
+                  {assignedSandiklar.map((sid) => <li key={sid}>{sandikLabel(sid)}</li>)}
                 </ul>
               ) : <p className="text-xs text-muted-foreground">Atanmış sandık yok.</p>}
               <p><span className="text-muted-foreground">Giriş Sayısı: </span>{p.login_count}</p>
             </>
           )}
+          {r === "musahit_yonetici" && (
+            <>
+              <p><span className="text-muted-foreground">Sorumlu Okul ({assignedOkullar.length}) — toplam {sandikCountForYonetici} sandık: </span></p>
+              {assignedOkullar.length > 0 ? (
+                <ul className="text-xs space-y-1 max-h-32 overflow-auto bg-muted/50 rounded p-2">
+                  {assignedOkullar.map((oid) => {
+                    const cnt = sandiklar.filter((s) => s.okul_id === oid).length;
+                    return <li key={oid}>{okulLabel(oid)} <span className="text-muted-foreground">({cnt} sandık)</span></li>;
+                  })}
+                </ul>
+              ) : <p className="text-xs text-muted-foreground">Atanmış okul yok.</p>}
+              <p><span className="text-muted-foreground">Giriş Sayısı: </span>{p.login_count}</p>
+            </>
+          )}
           <div className="flex flex-wrap gap-2 pt-2">
             <Button size="sm" variant="outline" onClick={() => { setPwdOpen(p.user_id); setNewPwd(""); }}>Şifre Değiştir</Button>
+            {(r === "musahit" || r === "musahit_yonetici") && (
+              <Button size="sm" variant="outline" onClick={() => resetLogin(p.user_id)}><RotateCcw className="w-3 h-3 mr-1" /> Sayacı Sıfırla</Button>
+            )}
             {r === "musahit" && (
-              <>
-                <Button size="sm" variant="outline" onClick={() => resetLogin(p.user_id)}><RotateCcw className="w-3 h-3 mr-1" /> Sayacı Sıfırla</Button>
-                <AssignDialog
-                  uid={p.user_id}
-                  current={assigned}
-                  sandiklar={sandiklar}
-                  onSave={(ids) => updateAssignments(p.user_id, ids)}
-                />
-              </>
+              <SandikAssignDialog uid={p.user_id} current={assignedSandiklar} sandiklar={sandiklar} onSave={(ids) => updateSandikAssignments(p.user_id, ids)} />
+            )}
+            {r === "musahit_yonetici" && (
+              <OkulAssignDialog uid={p.user_id} current={assignedOkullar} okullar={okullar} onSave={(ids) => updateOkulAssignments(p.user_id, ids)} />
             )}
             <Button size="sm" variant="ghost" className="text-destructive" onClick={() => remove(p.user_id)}><Trash2 className="w-3 h-3 mr-1" /> Sil</Button>
           </div>
@@ -239,20 +313,23 @@ const Kullanicilar = () => {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <h2 className="text-2xl font-semibold">Kullanıcılar</h2>
-        <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) setForm({ username: "", password: "", full_name: "", role: tab === "admin" ? "admin" : "musahit", sandik_ids: [], fIl: "", fIlce: "", fOkul: "", sandikSearch: "" }); }}>
+        <h2 className="text-xl sm:text-2xl font-semibold">Kullanıcılar</h2>
+        <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetForm(); }}>
           <DialogTrigger asChild>
-            <Button onClick={() => setForm((f) => ({ ...f, role: tab === "admin" ? "admin" : "musahit" }))}><Plus className="w-4 h-4 mr-1" /> Yeni Kullanıcı</Button>
+            <Button onClick={() => setForm((f) => ({ ...f, role: tab === "admin" ? "admin" : tab === "yonetici" ? "musahit_yonetici" : "musahit" }))}>
+              <Plus className="w-4 h-4 mr-1" /> Yeni Kullanıcı
+            </Button>
           </DialogTrigger>
           <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
             <DialogHeader><DialogTitle>Yeni Kullanıcı</DialogTitle></DialogHeader>
             <div className="space-y-3">
               <div><Label>Rol</Label>
-                <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v as "admin" | "musahit", sandik_ids: [] })}>
+                <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v as any, sandik_ids: [], okul_ids: [] })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="admin">Admin (Yönetici)</SelectItem>
-                    <SelectItem value="musahit">Müşahit</SelectItem>
+                    <SelectItem value="admin">Admin (Salt Görüntüleme)</SelectItem>
+                    <SelectItem value="musahit">Müşahit (Tek Sandık)</SelectItem>
+                    <SelectItem value="musahit_yonetici">Müşahit Yöneticisi (Okul)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -281,7 +358,7 @@ const Kullanicilar = () => {
                     <Select value={form.fOkul || "_"} onValueChange={(v) => setForm({ ...form, fOkul: v === "_" ? "" : v })} disabled={!form.fIlce}>
                       <SelectTrigger><SelectValue placeholder="Okul" /></SelectTrigger>
                       <SelectContent className="max-h-60"><SelectItem value="_">Tüm Okullar</SelectItem>
-                        {okulOptions.map(([id, ad]) => <SelectItem key={id} value={id}>{ad}</SelectItem>)}
+                        {okulFilterOptions.map(([id, ad]) => <SelectItem key={id} value={id}>{ad}</SelectItem>)}
                       </SelectContent>
                     </Select>
                   </div>
@@ -291,7 +368,7 @@ const Kullanicilar = () => {
                   </div>
                   <div className="border rounded-lg max-h-56 overflow-y-auto divide-y">
                     {sandikOptions.length === 0 ? (
-                      <p className="p-3 text-xs text-muted-foreground">Eşleşen sandık yok. Önce Coğrafya'dan sandık ekleyin.</p>
+                      <p className="p-3 text-xs text-muted-foreground">Eşleşen sandık yok.</p>
                     ) : sandikOptions.map((s) => {
                       const checked = form.sandik_ids.includes(s.id);
                       return (
@@ -309,6 +386,50 @@ const Kullanicilar = () => {
                   <p className="text-xs text-muted-foreground">{form.sandik_ids.length} sandık seçildi.</p>
                 </div>
               )}
+
+              {form.role === "musahit_yonetici" && (
+                <div className="space-y-2 border-t pt-3">
+                  <Label className="text-sm font-semibold">Sorumlu Olunacak Okul(lar)</Label>
+                  <p className="text-xs text-muted-foreground">Yönetici, atanan okullardaki <b>tüm sandıkların</b> oylarını görüntüleyip düzenleyebilir.</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <Select value={form.fIl || "_"} onValueChange={(v) => setForm({ ...form, fIl: v === "_" ? "" : v, fIlce: "" })}>
+                      <SelectTrigger><SelectValue placeholder="İl" /></SelectTrigger>
+                      <SelectContent className="max-h-60"><SelectItem value="_">Tüm İller</SelectItem>
+                        {ilOptions.map(([id, ad]) => <SelectItem key={id} value={id}>{ad}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                    <Select value={form.fIlce || "_"} onValueChange={(v) => setForm({ ...form, fIlce: v === "_" ? "" : v })} disabled={!form.fIl}>
+                      <SelectTrigger><SelectValue placeholder="İlçe" /></SelectTrigger>
+                      <SelectContent className="max-h-60"><SelectItem value="_">Tüm İlçeler</SelectItem>
+                        {ilceOptions.map(([id, ad]) => <SelectItem key={id} value={id}>{ad}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="relative">
+                    <Search className="w-4 h-4 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                    <Input className="pl-8" placeholder="Okul, ilçe veya il ara..." value={form.okulSearch} onChange={(e) => setForm({ ...form, okulSearch: e.target.value })} />
+                  </div>
+                  <div className="border rounded-lg max-h-56 overflow-y-auto divide-y">
+                    {okulOptionsForCreate.length === 0 ? (
+                      <p className="p-3 text-xs text-muted-foreground">Eşleşen okul yok.</p>
+                    ) : okulOptionsForCreate.map((o) => {
+                      const checked = form.okul_ids.includes(o.id);
+                      const sandikCnt = sandiklar.filter((s) => s.okul_id === o.id).length;
+                      return (
+                        <label key={o.id} className="flex items-center gap-2 p-2 cursor-pointer hover:bg-muted text-sm">
+                          <Checkbox checked={checked} onCheckedChange={(v) => {
+                            const ids = v ? [...form.okul_ids, o.id] : form.okul_ids.filter((x) => x !== o.id);
+                            setForm({ ...form, okul_ids: ids });
+                          }} />
+                          <span className="flex-1 truncate">{o.il_ad}/{o.ilce_ad}/{o.ad}</span>
+                          <Badge variant="outline" className="text-[10px]">{sandikCnt} sandık</Badge>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <p className="text-xs text-muted-foreground">{form.okul_ids.length} okul seçildi.</p>
+                </div>
+              )}
             </div>
             <DialogFooter><Button onClick={create}>Oluştur</Button></DialogFooter>
           </DialogContent>
@@ -316,32 +437,44 @@ const Kullanicilar = () => {
       </div>
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
-        <TabsList className="grid w-full grid-cols-3 max-w-xl">
-          <TabsTrigger value="musahit">Müşahitler ({musahitList.length})</TabsTrigger>
-          <TabsTrigger value="admin">Adminler ({adminList.length})</TabsTrigger>
-          <TabsTrigger value="atamalar">Sandık Atamaları</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 max-w-3xl h-auto">
+          <TabsTrigger value="musahit" className="text-xs sm:text-sm py-2">Müşahitler ({musahitList.length})</TabsTrigger>
+          <TabsTrigger value="yonetici" className="text-xs sm:text-sm py-2">Yöneticiler ({yoneticiList.length})</TabsTrigger>
+          <TabsTrigger value="admin" className="text-xs sm:text-sm py-2">Adminler ({adminList.length})</TabsTrigger>
+          <TabsTrigger value="atamalar" className="text-xs sm:text-sm py-2">Atamalar</TabsTrigger>
         </TabsList>
         <TabsContent value="musahit" className="space-y-3 mt-4">
           {musahitList.length === 0 ? (
             <Card><CardContent className="py-10 text-center text-muted-foreground">Henüz müşahit yok.</CardContent></Card>
           ) : musahitList.map(renderUserCard)}
         </TabsContent>
+        <TabsContent value="yonetici" className="space-y-3 mt-4">
+          {yoneticiList.length === 0 ? (
+            <Card><CardContent className="py-10 text-center text-muted-foreground">Henüz müşahit yöneticisi yok.</CardContent></Card>
+          ) : yoneticiList.map(renderUserCard)}
+        </TabsContent>
         <TabsContent value="admin" className="space-y-3 mt-4">
           {adminList.length === 0 ? (
             <Card><CardContent className="py-10 text-center text-muted-foreground">Henüz admin yok.</CardContent></Card>
           ) : adminList.map(renderUserCard)}
         </TabsContent>
-        <TabsContent value="atamalar" className="mt-4">
-          <AtamalarView
-            sandiklar={sandiklar}
-            musahitSandik={musahitSandik}
-            profiles={profiles}
+        <TabsContent value="atamalar" className="mt-4 space-y-4">
+          <SandikAtamalarView
+            sandiklar={sandiklar} musahitSandik={musahitSandik} profiles={profiles}
             onUnassign={async (uid, sid) => {
-              if (!confirm("Bu atama kaldırılsın mı?")) return;
+              if (!confirm("Bu sandık ataması kaldırılsın mı?")) return;
               const { error } = await supabase.from("musahit_sandik").delete().eq("user_id", uid).eq("sandik_id", sid);
               if (error) return toast.error(error.message);
-              toast.success("Atama kaldırıldı");
-              load();
+              toast.success("Atama kaldırıldı"); load();
+            }}
+          />
+          <OkulAtamalarView
+            okullar={okullar} sandiklar={sandiklar} yoneticiOkul={yoneticiOkul} profiles={profiles}
+            onUnassign={async (uid, oid) => {
+              if (!confirm("Bu okul ataması kaldırılsın mı?")) return;
+              const { error } = await supabase.from("musahit_yonetici_okul").delete().eq("user_id", uid).eq("okul_id", oid);
+              if (error) return toast.error(error.message);
+              toast.success("Atama kaldırıldı"); load();
             }}
           />
         </TabsContent>
@@ -358,7 +491,8 @@ const Kullanicilar = () => {
   );
 };
 
-const AssignDialog = ({ uid, current, sandiklar, onSave }: {
+// ============= Sandık Atama Dialog (Müşahit) =============
+const SandikAssignDialog = ({ uid, current, sandiklar, onSave }: {
   uid: string; current: string[]; sandiklar: SandikFlat[]; onSave: (ids: string[]) => void;
 }) => {
   const [open, setOpen] = useState(false);
@@ -369,10 +503,7 @@ const AssignDialog = ({ uid, current, sandiklar, onSave }: {
     if (!search) return sandiklar.slice(0, 300);
     const q = search.toLocaleLowerCase("tr");
     return sandiklar.filter((s) =>
-      s.sandik_no.toLocaleLowerCase("tr").includes(q) ||
-      s.okul_ad.toLocaleLowerCase("tr").includes(q) ||
-      s.ilce_ad.toLocaleLowerCase("tr").includes(q) ||
-      s.il_ad.toLocaleLowerCase("tr").includes(q)
+      [s.sandik_no, s.okul_ad, s.ilce_ad, s.il_ad].some((x) => x.toLocaleLowerCase("tr").includes(q))
     ).slice(0, 300);
   }, [sandiklar, search]);
   return (
@@ -380,7 +511,7 @@ const AssignDialog = ({ uid, current, sandiklar, onSave }: {
       <DialogTrigger asChild><Button size="sm" variant="outline">Sandık Ata</Button></DialogTrigger>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader><DialogTitle>Sandık Atamaları</DialogTitle></DialogHeader>
-        <Input placeholder="Ara: sandık no, okul, ilçe, il..." value={search} onChange={(e) => setSearch(e.target.value)} />
+        <Input placeholder="Ara..." value={search} onChange={(e) => setSearch(e.target.value)} />
         <div className="border rounded max-h-72 overflow-y-auto divide-y">
           {filtered.map((s) => {
             const checked = ids.includes(s.id);
@@ -400,15 +531,51 @@ const AssignDialog = ({ uid, current, sandiklar, onSave }: {
   );
 };
 
-const AtamalarView = ({ sandiklar, musahitSandik, profiles, onUnassign }: {
-  sandiklar: SandikFlat[];
-  musahitSandik: Record<string, string[]>;
-  profiles: Profile[];
+// ============= Okul Atama Dialog (Yönetici) =============
+const OkulAssignDialog = ({ uid, current, okullar, onSave }: {
+  uid: string; current: string[]; okullar: OkulFlat[]; onSave: (ids: string[]) => void;
+}) => {
+  const [open, setOpen] = useState(false);
+  const [ids, setIds] = useState<string[]>(current);
+  const [search, setSearch] = useState("");
+  useEffect(() => { if (open) setIds(current); }, [open, current]);
+  const filtered = useMemo(() => {
+    if (!search) return okullar.slice(0, 300);
+    const q = search.toLocaleLowerCase("tr");
+    return okullar.filter((o) =>
+      [o.ad, o.ilce_ad, o.il_ad].some((x) => x.toLocaleLowerCase("tr").includes(q))
+    ).slice(0, 300);
+  }, [okullar, search]);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild><Button size="sm" variant="outline"><Building2 className="w-3 h-3 mr-1" /> Okul Ata</Button></DialogTrigger>
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>Sorumlu Olduğu Okullar</DialogTitle></DialogHeader>
+        <Input placeholder="Okul, ilçe veya il ara..." value={search} onChange={(e) => setSearch(e.target.value)} />
+        <div className="border rounded max-h-72 overflow-y-auto divide-y">
+          {filtered.map((o) => {
+            const checked = ids.includes(o.id);
+            return (
+              <label key={o.id} className="flex items-center gap-2 p-2 text-sm cursor-pointer hover:bg-muted">
+                <Checkbox checked={checked} onCheckedChange={(v) => setIds(v ? [...ids, o.id] : ids.filter((x) => x !== o.id))} />
+                <span className="flex-1 truncate">{o.il_ad}/{o.ilce_ad}/{o.ad}</span>
+              </label>
+            );
+          })}
+        </div>
+        <p className="text-xs text-muted-foreground">{ids.length} okul seçili.</p>
+        <DialogFooter><Button onClick={() => { onSave(ids); setOpen(false); }}>Kaydet</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+// ============= Sandık Atamaları Listesi (Müşahit) =============
+const SandikAtamalarView = ({ sandiklar, musahitSandik, profiles, onUnassign }: {
+  sandiklar: SandikFlat[]; musahitSandik: Record<string, string[]>; profiles: Profile[];
   onUnassign: (uid: string, sid: string) => void;
 }) => {
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<"all" | "assigned" | "unassigned">("all");
-  // sandik_id -> user_id ters lookup
   const reverse = useMemo(() => {
     const m = new Map<string, string>();
     Object.entries(musahitSandik).forEach(([uid, list]) => list.forEach((sid) => m.set(sid, uid)));
@@ -419,74 +586,119 @@ const AtamalarView = ({ sandiklar, musahitSandik, profiles, onUnassign }: {
     profiles.forEach((p) => m.set(p.user_id, p));
     return m;
   }, [profiles]);
-
   const filtered = useMemo(() => {
     const q = search.toLocaleLowerCase("tr");
     return sandiklar.filter((s) => {
       const uid = reverse.get(s.id);
-      if (filter === "assigned" && !uid) return false;
-      if (filter === "unassigned" && uid) return false;
+      if (!uid) return false;
       if (!q) return true;
-      const prof = uid ? profileById.get(uid) : null;
-      return (
-        s.sandik_no.toLocaleLowerCase("tr").includes(q) ||
-        s.okul_ad.toLocaleLowerCase("tr").includes(q) ||
-        s.ilce_ad.toLocaleLowerCase("tr").includes(q) ||
-        s.il_ad.toLocaleLowerCase("tr").includes(q) ||
-        (prof?.username?.toLocaleLowerCase("tr").includes(q) ?? false) ||
-        (prof?.full_name?.toLocaleLowerCase("tr").includes(q) ?? false)
-      );
+      const prof = profileById.get(uid);
+      return [s.sandik_no, s.okul_ad, s.ilce_ad, s.il_ad, prof?.username, prof?.full_name].some((x) => x?.toLocaleLowerCase("tr").includes(q));
     });
-  }, [sandiklar, reverse, profileById, search, filter]);
-
-  const assignedCount = sandiklar.filter((s) => reverse.has(s.id)).length;
+  }, [sandiklar, reverse, profileById, search]);
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-2 items-center">
-        <div className="relative flex-1 min-w-[200px]">
+    <Card>
+      <CardHeader><CardTitle className="text-base">Müşahit → Sandık Atamaları ({reverse.size})</CardTitle></CardHeader>
+      <CardContent className="space-y-2">
+        <div className="relative">
           <Search className="w-4 h-4 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <Input className="pl-8" placeholder="Ara: sandık, okul, ilçe, il, müşahit..." value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input className="pl-8" placeholder="Ara..." value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
-        <Select value={filter} onValueChange={(v) => setFilter(v as any)}>
-          <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Tümü ({sandiklar.length})</SelectItem>
-            <SelectItem value="assigned">Atanmış ({assignedCount})</SelectItem>
-            <SelectItem value="unassigned">Atanmamış ({sandiklar.length - assignedCount})</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-      <Card>
-        <CardContent className="p-0">
-          <div className="divide-y max-h-[60vh] overflow-y-auto">
-            {filtered.length === 0 ? (
-              <p className="p-6 text-center text-sm text-muted-foreground">Kayıt yok.</p>
-            ) : filtered.slice(0, 500).map((s) => {
-              const uid = reverse.get(s.id);
-              const prof = uid ? profileById.get(uid) : null;
-              return (
-                <div key={s.id} className="flex items-center gap-2 p-2 text-sm flex-wrap">
-                  <span className="font-mono text-xs bg-muted px-2 py-0.5 rounded">#{s.sandik_no}</span>
-                  <span className="flex-1 min-w-0 truncate">{s.il_ad}/{s.ilce_ad}/{s.okul_ad}</span>
-                  {prof ? (
-                    <>
-                      <Badge variant="default" className="truncate max-w-[200px]">{prof.full_name || prof.username}</Badge>
-                      <Button size="sm" variant="ghost" className="text-destructive h-7" onClick={() => onUnassign(uid!, s.id)}>
-                        <Trash2 className="w-3 h-3" />
-                      </Button>
-                    </>
-                  ) : (
-                    <Badge variant="outline">Atanmamış</Badge>
-                  )}
+        <div className="divide-y border rounded max-h-[40vh] overflow-y-auto">
+          {filtered.length === 0 && <p className="p-4 text-center text-sm text-muted-foreground">Atama yok.</p>}
+          {filtered.slice(0, 500).map((s) => {
+            const uid = reverse.get(s.id)!;
+            const prof = profileById.get(uid);
+            return (
+              <div key={s.id} className="flex items-center gap-2 p-2 text-sm flex-wrap">
+                <span className="font-mono text-xs bg-muted px-2 py-0.5 rounded">#{s.sandik_no}</span>
+                <span className="flex-1 min-w-0 truncate">{s.il_ad}/{s.ilce_ad}/{s.okul_ad}</span>
+                <Badge variant="default" className="truncate max-w-[200px]">{prof?.full_name || prof?.username}</Badge>
+                <Button size="sm" variant="ghost" className="text-destructive h-7" onClick={() => onUnassign(uid, s.id)}>
+                  <Trash2 className="w-3 h-3" />
+                </Button>
+              </div>
+            );
+          })}
+        </div>
+      </CardContent>
+    </Card>
+  );
+};
+
+// ============= Okul Atamaları Listesi (Yönetici) =============
+const OkulAtamalarView = ({ okullar, sandiklar, yoneticiOkul, profiles, onUnassign }: {
+  okullar: OkulFlat[]; sandiklar: SandikFlat[]; yoneticiOkul: Record<string, string[]>; profiles: Profile[];
+  onUnassign: (uid: string, oid: string) => void;
+}) => {
+  const [search, setSearch] = useState("");
+  const profileById = useMemo(() => {
+    const m = new Map<string, Profile>();
+    profiles.forEach((p) => m.set(p.user_id, p));
+    return m;
+  }, [profiles]);
+  // okul -> [{uid, prof}]
+  const okulToYoneticiler = useMemo(() => {
+    const m = new Map<string, string[]>();
+    Object.entries(yoneticiOkul).forEach(([uid, list]) => list.forEach((oid) => {
+      m.set(oid, [...(m.get(oid) ?? []), uid]);
+    }));
+    return m;
+  }, [yoneticiOkul]);
+
+  const filtered = useMemo(() => {
+    const q = search.toLocaleLowerCase("tr");
+    return okullar.filter((o) => {
+      const uids = okulToYoneticiler.get(o.id) ?? [];
+      if (uids.length === 0) return false;
+      if (!q) return true;
+      const profs = uids.map((u) => profileById.get(u));
+      return [o.ad, o.ilce_ad, o.il_ad, ...profs.flatMap((p) => [p?.username, p?.full_name])].some((x) => x?.toLocaleLowerCase("tr").includes(q));
+    });
+  }, [okullar, okulToYoneticiler, profileById, search]);
+
+  const totalAssignments = Array.from(okulToYoneticiler.values()).reduce((a, b) => a + b.length, 0);
+
+  return (
+    <Card>
+      <CardHeader><CardTitle className="text-base">Yönetici → Okul Atamaları ({totalAssignments})</CardTitle></CardHeader>
+      <CardContent className="space-y-2">
+        <div className="relative">
+          <Search className="w-4 h-4 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Input className="pl-8" placeholder="Okul veya yönetici ara..." value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+        <div className="divide-y border rounded max-h-[40vh] overflow-y-auto">
+          {filtered.length === 0 && <p className="p-4 text-center text-sm text-muted-foreground">Atama yok.</p>}
+          {filtered.slice(0, 500).map((o) => {
+            const uids = okulToYoneticiler.get(o.id) ?? [];
+            const cnt = sandiklar.filter((s) => s.okul_id === o.id).length;
+            return (
+              <div key={o.id} className="p-2 text-sm space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Building2 className="w-4 h-4 text-muted-foreground" />
+                  <span className="flex-1 min-w-0 truncate font-medium">{o.il_ad}/{o.ilce_ad}/{o.ad}</span>
+                  <Badge variant="outline" className="text-[10px]">{cnt} sandık</Badge>
                 </div>
-              );
-            })}
-          </div>
-          {filtered.length > 500 && <p className="p-2 text-xs text-muted-foreground text-center">İlk 500 sonuç gösteriliyor. Daraltmak için arayın.</p>}
-        </CardContent>
-      </Card>
-    </div>
+                <div className="flex flex-wrap gap-1 pl-6">
+                  {uids.map((uid) => {
+                    const p = profileById.get(uid);
+                    return (
+                      <span key={uid} className="inline-flex items-center gap-1 bg-muted rounded px-2 py-0.5 text-xs">
+                        {p?.full_name || p?.username || uid}
+                        <button onClick={() => onUnassign(uid, o.id)} className="text-destructive hover:opacity-80">
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </CardContent>
+    </Card>
   );
 };
 
