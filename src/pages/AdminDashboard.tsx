@@ -11,6 +11,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from "recharts";
 import { Users, Vote as VoteIcon, AlertTriangle, CheckCircle2, ArrowLeft } from "lucide-react";
 import { SECIM_TURLERI, SecimTuru, secimKisa } from "@/lib/secim";
+import DetayliGorunum from "@/pages/admin/DetayliGorunum";
 
 interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; logo_url?: string | null; }
 interface Il { id: string; ad: string; }
@@ -295,12 +296,14 @@ const AdminDashboard = () => {
   const nav = [
     { to: "/admin", label: "Özet" },
     { to: "/admin/sandiklar", label: "Sandık Verileri" },
+    { to: "/admin/detayli", label: "Detaylı Görünüm" },
   ];
   return (
     <AppShell title="Yönetici Paneli" nav={nav}>
       <Routes>
         <Route index element={<Ozet />} />
         <Route path="sandiklar" element={<SandikListesi />} />
+        <Route path="detayli" element={<DetayliGorunum />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Routes>
     </AppShell>
