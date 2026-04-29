@@ -285,16 +285,32 @@ const MusahitYoneticiPanel = () => {
 
   const reload = async () => {
     if (!user) return;
-    // 1) atanan okul id'leri
-    const { data: myo } = await supabase
+    // 1) atanan okul id'leri (FK yok, manuel join)
+    const { data: myo, error: myoErr } = await supabase
       .from("musahit_yonetici_okul")
-      .select("okul_id, okullar(id, ad, ilce_id, ilceler(id, ad, il_id, iller(id, ad)))")
+      .select("okul_id")
       .eq("user_id", user.id);
-    const okulList: OkulBilgi[] = (myo ?? []).map((row: any) => ({
-      id: row.okullar.id, ad: row.okullar.ad,
-      ilce_id: row.okullar.ilce_id, ilce_ad: row.okullar.ilceler?.ad ?? "",
-      il_id: row.okullar.ilceler?.il_id ?? "", il_ad: row.okullar.ilceler?.iller?.ad ?? "",
-    }));
+    if (myoErr) { console.error("myo error", myoErr); }
+    const assignedOkulIds = Array.from(new Set((myo ?? []).map((r: any) => r.okul_id)));
+    let okulList: OkulBilgi[] = [];
+    if (assignedOkulIds.length > 0) {
+      const [{ data: okulRows }, { data: ilceRows }, { data: ilRows }] = await Promise.all([
+        supabase.from("okullar").select("id, ad, ilce_id").in("id", assignedOkulIds),
+        supabase.from("ilceler").select("id, ad, il_id"),
+        supabase.from("iller").select("id, ad"),
+      ]);
+      const ilceMap = Object.fromEntries((ilceRows ?? []).map((i: any) => [i.id, i]));
+      const ilMap = Object.fromEntries((ilRows ?? []).map((i: any) => [i.id, i]));
+      okulList = (okulRows ?? []).map((o: any) => {
+        const ilce = ilceMap[o.ilce_id];
+        const il = ilce ? ilMap[ilce.il_id] : null;
+        return {
+          id: o.id, ad: o.ad,
+          ilce_id: o.ilce_id, ilce_ad: ilce?.ad ?? "",
+          il_id: ilce?.il_id ?? "", il_ad: il?.ad ?? "",
+        };
+      });
+    }
     okulList.sort((a, b) => a.ad.localeCompare(b.ad, "tr"));
     setOkullar(okulList);
     if (okulList.length === 0) { setSandiklar([]); setSonuclar([]); return; }
