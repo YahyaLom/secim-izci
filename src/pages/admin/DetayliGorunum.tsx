@@ -19,9 +19,9 @@ interface Oy { id: string; sandik_id: string; parti_id: string; oy_sayisi: numbe
 // Türkçe karakter normalize: harita "name" alanı vs DB il adlarını eşlemek için
 const normalize = (s: string) =>
   s.toLocaleLowerCase("tr")
-    .replaceAll("ı", "i").replaceAll("İ", "i")
-    .replaceAll("ğ", "g").replaceAll("ü", "u").replaceAll("ş", "s")
-    .replaceAll("ö", "o").replaceAll("ç", "c")
+    .replace(/ı/g, "i").replace(/İ/g, "i")
+    .replace(/ğ/g, "g").replace(/ü/g, "u").replace(/ş/g, "s")
+    .replace(/ö/g, "o").replace(/ç/g, "c")
     .replace(/\s+/g, "")
     .replace(/[^a-z0-9]/g, "");
 
