@@ -47,6 +47,9 @@ const DetayliGorunum = () => {
   const [oylar, setOylar] = useState<Oy[]>([]);
   const [partiler, setPartiler] = useState<Parti[]>([]);
   const [geo, setGeo] = useState<any>(null);
+  const [ilceGeo, setIlceGeo] = useState<any>(null);
+  const [ilceGeoLoading, setIlceGeoLoading] = useState(false);
+  const [hoverIlceId, setHoverIlceId] = useState<string | null>(null);
 
   const [secim, setSecim] = useState<SecimTuru>("il_belediye");
   const [seciliIlId, setSeciliIlId] = useState<string | null>(null);
@@ -178,6 +181,19 @@ const DetayliGorunum = () => {
 
   const seciliIl = useMemo(() => iller.find((i) => i.id === seciliIlId) ?? null, [iller, seciliIlId]);
 
+  // Seçilen il için ilçe geojson yükle
+  useEffect(() => {
+    if (!seciliIl) { setIlceGeo(null); return; }
+    const key = matchKey(seciliIl.ad);
+    setIlceGeoLoading(true);
+    setIlceGeo(null);
+    fetch(`/maps/districts/${key}.json`)
+      .then((r) => r.ok ? r.json() : null)
+      .then((d) => setIlceGeo(d))
+      .catch(() => setIlceGeo(null))
+      .finally(() => setIlceGeoLoading(false));
+  }, [seciliIl]);
+
   // İl detay: ilçeler
   const seciliIlIlceler = useMemo(() => {
     if (!seciliIlId) return [];
@@ -198,6 +214,40 @@ const DetayliGorunum = () => {
       };
     }).sort((a, b) => a.ilce.ad.localeCompare(b.ilce.ad, "tr"));
   }, [seciliIlId, ilceler, okullar, sandiklar, oylarBySecim, partiById]);
+
+  // İlçe id eşlemesi (geojson 'name' → ilce kaydı)
+  const ilceRowById = useMemo(() => {
+    const m: Record<string, typeof seciliIlIlceler[number]> = {};
+    seciliIlIlceler.forEach((row) => { m[row.ilce.id] = row; });
+    return m;
+  }, [seciliIlIlceler]);
+
+  const ilceByKey = useMemo(() => {
+    const m: Record<string, { id: string; ad: string }> = {};
+    if (!seciliIlId) return m;
+    ilceler.filter((i) => i.il_id === seciliIlId).forEach((ic) => { m[matchKey(ic.ad)] = ic; });
+    return m;
+  }, [ilceler, seciliIlId]);
+
+  const ilceMapPaths = useMemo(() => {
+    if (!ilceGeo) return [];
+    const proj = geoMercator().fitSize([800, 460], ilceGeo);
+    const pathGen = geoPath(proj);
+    return ilceGeo.features.map((f: any, idx: number) => {
+      const key = matchKey(f.properties?.name ?? "");
+      const ilce = ilceByKey[key];
+      const row = ilce ? ilceRowById[ilce.id] : null;
+      return {
+        idx,
+        d: pathGen(f) || "",
+        name: f.properties?.name as string,
+        ilce,
+        row,
+      };
+    });
+  }, [ilceGeo, ilceByKey, ilceRowById]);
+
+  const hoverIlceRow = hoverIlceId ? ilceRowById[hoverIlceId] : null;
 
   const seciliIlAgg = useMemo(() => {
     if (!seciliIlId) return null;
@@ -351,8 +401,71 @@ const DetayliGorunum = () => {
                   </span>
                 </div>
               </div>
+            ) : ilceGeo && ilceMapPaths.length > 0 ? (
+              <div className="relative">
+                <svg viewBox="0 0 800 460" className="w-full h-auto">
+                  <defs>
+                    <pattern id="noDataIlce" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
+                      <rect width="6" height="6" fill="hsl(var(--muted))" />
+                      <line x1="0" y1="0" x2="0" y2="6" stroke="hsl(var(--muted-foreground)/0.25)" strokeWidth="1" />
+                    </pattern>
+                  </defs>
+                  {ilceMapPaths.map((p) => {
+                    const fill = p.row?.veri && p.row.winner ? p.row.winner.renk || "hsl(var(--primary))" : "url(#noDataIlce)";
+                    const isHover = hoverIlceId && p.ilce?.id === hoverIlceId;
+                    return (
+                      <path key={p.idx} d={p.d}
+                        fill={fill}
+                        stroke={isHover ? "hsl(var(--foreground))" : "hsl(var(--background))"}
+                        strokeWidth={isHover ? 1.5 : 0.6}
+                        opacity={p.row?.veri ? (0.55 + Math.min(0.45, ((p.row.oran || 0) / 100) * 0.9)) : 1}
+                        className="cursor-pointer transition-opacity"
+                        onMouseEnter={() => p.ilce && setHoverIlceId(p.ilce.id)}
+                        onMouseLeave={() => setHoverIlceId(null)}
+                      />
+                    );
+                  })}
+                </svg>
+                {hoverIlceId && hoverIlceRow && (
+                  <div className="absolute top-2 right-2 bg-card/95 backdrop-blur border rounded-lg shadow-lg p-3 text-xs min-w-[200px] pointer-events-none">
+                    <p className="font-semibold text-sm mb-1">{hoverIlceRow.ilce.ad}</p>
+                    {hoverIlceRow.veri ? (
+                      <>
+                        <div className="flex items-center gap-2">
+                          <span className="w-2.5 h-2.5 rounded" style={{ backgroundColor: hoverIlceRow.winner?.renk || "#888" }} />
+                          <span className="font-medium">{hoverIlceRow.winner?.kisaltma || hoverIlceRow.winner?.ad}</span>
+                          <span className="tabular-nums ml-auto">%{hoverIlceRow.oran.toFixed(1)}</span>
+                        </div>
+                        <p className="text-muted-foreground mt-1">Geçerli: {hoverIlceRow.toplam.toLocaleString("tr")}</p>
+                        <p className="text-muted-foreground">Sandık: {hoverIlceRow.giriliSandik}/{hoverIlceRow.sandikSayisi}</p>
+                      </>
+                    ) : (
+                      <p className="text-muted-foreground">Henüz veri yok · Sandık: {hoverIlceRow.sandikSayisi}</p>
+                    )}
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center gap-3 mt-3 px-1">
+                  <span className="text-xs text-muted-foreground">Önde gelen parti:</span>
+                  {partiler.map((p) => {
+                    const has = seciliIlIlceler.some((r) => r.winner?.id === p.id);
+                    if (!has) return null;
+                    return (
+                      <span key={p.id} className="inline-flex items-center gap-1.5 text-xs">
+                        <span className="w-3 h-3 rounded-sm" style={{ backgroundColor: p.renk || "#888" }} />
+                        {p.kisaltma || p.ad}
+                      </span>
+                    );
+                  })}
+                  <span className="inline-flex items-center gap-1.5 text-xs ml-auto">
+                    <span className="w-3 h-3 rounded-sm bg-muted border" />
+                    Veri yok
+                  </span>
+                </div>
+              </div>
+            ) : ilceGeoLoading ? (
+              <div className="h-[400px] flex items-center justify-center text-sm text-muted-foreground">İlçe haritası yükleniyor…</div>
             ) : (
-              // İlçe ızgara fallback (sadece SVG ilçe yoksa)
+              // Harita yoksa ızgara fallback
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 max-h-[460px] overflow-y-auto pr-1">
                 {seciliIlIlceler.map((row) => (
                   <div key={row.ilce.id}
