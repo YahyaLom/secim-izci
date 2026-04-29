@@ -1,0 +1,436 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { ArrowLeft, MapPin, Vote, Users, CheckCircle2, AlertTriangle, Activity, Trophy } from "lucide-react";
+import { geoMercator, geoPath } from "d3-geo";
+import { SECIM_TURLERI, SecimTuru, secimKisa } from "@/lib/secim";
+
+interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; }
+interface Il { id: string; ad: string; }
+interface Ilce { id: string; ad: string; il_id: string; }
+interface Okul { id: string; ad: string; ilce_id: string; }
+interface Sandik { id: string; okul_id: string; sandik_no: string; toplam_secmen: number; }
+interface Sonuc { id: string; sandik_id: string; kullanilan_oy: number; gecersiz_oy: number; secim_turu: SecimTuru; }
+interface Oy { id: string; sandik_id: string; parti_id: string; oy_sayisi: number; secim_turu: SecimTuru; }
+
+// Türkçe karakter normalize: harita "name" alanı vs DB il adlarını eşlemek için
+const normalize = (s: string) =>
+  s.toLocaleLowerCase("tr")
+    .replace(/ı/g, "i").replace(/İ/g, "i")
+    .replace(/ğ/g, "g").replace(/ü/g, "u").replace(/ş/g, "s")
+    .replace(/ö/g, "o").replace(/ç/g, "c")
+    .replace(/\s+/g, "")
+    .replace(/[^a-z0-9]/g, "");
+
+// Bilinen alias'lar (GeoJSON 'Afyon' iken DB 'Afyonkarahisar' olabilir vb.)
+const ALIAS: Record<string, string> = {
+  afyon: "afyonkarahisar",
+  kahramanmaras: "kahramanmaras",
+  k_maras: "kahramanmaras",
+  sanliurfa: "sanliurfa",
+};
+
+const matchKey = (s: string) => {
+  const n = normalize(s);
+  return ALIAS[n] ?? n;
+};
+
+const DetayliGorunum = () => {
+  const [iller, setIller] = useState<Il[]>([]);
+  const [ilceler, setIlceler] = useState<Ilce[]>([]);
+  const [okullar, setOkullar] = useState<Okul[]>([]);
+  const [sandiklar, setSandiklar] = useState<Sandik[]>([]);
+  const [sonuclar, setSonuclar] = useState<Sonuc[]>([]);
+  const [oylar, setOylar] = useState<Oy[]>([]);
+  const [partiler, setPartiler] = useState<Parti[]>([]);
+  const [geo, setGeo] = useState<any>(null);
+
+  const [secim, setSecim] = useState<SecimTuru>("il_belediye");
+  const [seciliIlId, setSeciliIlId] = useState<string | null>(null);
+  const [hoverIlId, setHoverIlId] = useState<string | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      const [il, ilc, ok, sa, so, pa, oy] = await Promise.all([
+        supabase.from("iller").select("id, ad").order("ad"),
+        supabase.from("ilceler").select("id, ad, il_id"),
+        supabase.from("okullar").select("id, ad, ilce_id"),
+        supabase.from("sandiklar").select("id, okul_id, sandik_no, toplam_secmen"),
+        supabase.from("sandik_sonuclari").select("id, sandik_id, kullanilan_oy, gecersiz_oy, secim_turu"),
+        supabase.from("partiler").select("id, ad, kisaltma, renk, sira").order("sira"),
+        supabase.from("parti_oylari").select("id, sandik_id, parti_id, oy_sayisi, secim_turu"),
+      ]);
+      setIller((il.data ?? []) as any);
+      setIlceler((ilc.data ?? []) as any);
+      setOkullar((ok.data ?? []) as any);
+      setSandiklar((sa.data ?? []) as any);
+      setSonuclar((so.data ?? []) as any);
+      setPartiler((pa.data ?? []) as any);
+      setOylar((oy.data ?? []) as any);
+    })();
+    fetch("/maps/tr-cities.json").then((r) => r.json()).then(setGeo).catch(() => setGeo(null));
+  }, []);
+
+  // ----- yardımcı haritalar -----
+  const ilByKey = useMemo(() => {
+    const m: Record<string, Il> = {};
+    iller.forEach((i) => { m[matchKey(i.ad)] = i; });
+    return m;
+  }, [iller]);
+
+  const okulById = useMemo(() => Object.fromEntries(okullar.map((o) => [o.id, o])), [okullar]);
+  const ilceById = useMemo(() => Object.fromEntries(ilceler.map((i) => [i.id, i])), [ilceler]);
+
+  // Sandık → il_id, ilce_id
+  const sandikLoc = useMemo(() => {
+    const m: Record<string, { il_id: string; ilce_id: string }> = {};
+    sandiklar.forEach((s) => {
+      const o = okulById[s.okul_id];
+      const ic = o ? ilceById[o.ilce_id] : undefined;
+      if (ic) m[s.id] = { il_id: ic.il_id, ilce_id: ic.id };
+    });
+    return m;
+  }, [sandiklar, okulById, ilceById]);
+
+  const partiById = useMemo(() => Object.fromEntries(partiler.map((p) => [p.id, p])), [partiler]);
+
+  // Bölgesel hesap (parti oy toplamı) — verilen sandık id seti için
+  const oylarBySecim = useMemo(() => oylar.filter((o) => o.secim_turu === secim), [oylar, secim]);
+  const sonuclarBySecim = useMemo(() => sonuclar.filter((s) => s.secim_turu === secim), [sonuclar, secim]);
+
+  const aggregate = (sandikIds: Set<string>) => {
+    const sums: Record<string, number> = {};
+    let toplamGecerli = 0, kullanilan = 0, gecersiz = 0;
+    oylarBySecim.forEach((o) => {
+      if (!sandikIds.has(o.sandik_id)) return;
+      sums[o.parti_id] = (sums[o.parti_id] || 0) + (o.oy_sayisi || 0);
+      toplamGecerli += o.oy_sayisi || 0;
+    });
+    sonuclarBySecim.forEach((s) => {
+      if (!sandikIds.has(s.sandik_id)) return;
+      kullanilan += s.kullanilan_oy || 0;
+      gecersiz += s.gecersiz_oy || 0;
+    });
+    const giriliSandik = new Set<string>();
+    sonuclarBySecim.forEach((s) => { if (sandikIds.has(s.sandik_id)) giriliSandik.add(s.sandik_id); });
+    return { sums, toplamGecerli, kullanilan, gecersiz, giriliSandikSayisi: giriliSandik.size };
+  };
+
+  // İl bazlı kazanan partiler
+  const ilSandikIds = useMemo(() => {
+    const m: Record<string, Set<string>> = {};
+    sandiklar.forEach((s) => {
+      const loc = sandikLoc[s.id]; if (!loc) return;
+      (m[loc.il_id] ||= new Set()).add(s.id);
+    });
+    return m;
+  }, [sandiklar, sandikLoc]);
+
+  const ilSonucMap = useMemo(() => {
+    const m: Record<string, { winner: Parti | null; oran: number; toplam: number; veri: boolean }> = {};
+    iller.forEach((il) => {
+      const ids = ilSandikIds[il.id] ?? new Set<string>();
+      const agg = aggregate(ids);
+      let winnerId: string | null = null; let max = 0;
+      Object.entries(agg.sums).forEach(([pid, v]) => { if (v > max) { max = v; winnerId = pid; } });
+      const winner = winnerId ? partiById[winnerId] ?? null : null;
+      m[il.id] = {
+        winner,
+        oran: agg.toplamGecerli > 0 ? (max / agg.toplamGecerli) * 100 : 0,
+        toplam: agg.toplamGecerli,
+        veri: agg.toplamGecerli > 0,
+      };
+    });
+    return m;
+  }, [iller, ilSandikIds, oylarBySecim, partiById]);
+
+  // Türkiye geneli
+  const allIds = useMemo(() => new Set(sandiklar.map((s) => s.id)), [sandiklar]);
+  const genel = useMemo(() => {
+    const agg = aggregate(allIds);
+    const tSecmen = sandiklar.reduce((a, s) => a + (s.toplam_secmen || 0), 0);
+    const ranking = Object.entries(agg.sums)
+      .map(([pid, v]) => ({ parti: partiById[pid], oy: v, oran: agg.toplamGecerli > 0 ? (v / agg.toplamGecerli) * 100 : 0 }))
+      .filter((r) => r.parti)
+      .sort((a, b) => b.oy - a.oy);
+    return { ...agg, tSecmen, toplamSandik: sandiklar.length, ranking };
+  }, [allIds, sandiklar, oylarBySecim, partiById]);
+
+  const katilim = genel.tSecmen > 0 ? (genel.kullanilan / genel.tSecmen) * 100 : 0;
+  const sandikIlerleme = genel.toplamSandik > 0 ? (genel.giriliSandikSayisi / genel.toplamSandik) * 100 : 0;
+
+  // ----- harita path'leri -----
+  const mapPaths = useMemo(() => {
+    if (!geo) return [];
+    const proj = geoMercator().fitSize([800, 380], geo);
+    const pathGen = geoPath(proj);
+    return geo.features.map((f: any) => {
+      const key = matchKey(f.properties?.name ?? "");
+      const il = ilByKey[key];
+      const d = pathGen(f) || "";
+      const centroid = pathGen.centroid(f);
+      return { feature: f, key, il, d, name: f.properties?.name as string, centroid };
+    });
+  }, [geo, ilByKey]);
+
+  const seciliIl = useMemo(() => iller.find((i) => i.id === seciliIlId) ?? null, [iller, seciliIlId]);
+
+  // İl detay: ilçeler
+  const seciliIlIlceler = useMemo(() => {
+    if (!seciliIlId) return [];
+    return ilceler.filter((i) => i.il_id === seciliIlId).map((ic) => {
+      const okulIds = okullar.filter((o) => o.ilce_id === ic.id).map((o) => o.id);
+      const sIds = new Set(sandiklar.filter((s) => okulIds.includes(s.okul_id)).map((s) => s.id));
+      const agg = aggregate(sIds);
+      let winnerId: string | null = null; let max = 0;
+      Object.entries(agg.sums).forEach(([pid, v]) => { if (v > max) { max = v; winnerId = pid; } });
+      return {
+        ilce: ic,
+        winner: winnerId ? partiById[winnerId] : null,
+        oran: agg.toplamGecerli > 0 ? (max / agg.toplamGecerli) * 100 : 0,
+        toplam: agg.toplamGecerli,
+        sandikSayisi: sIds.size,
+        giriliSandik: agg.giriliSandikSayisi,
+        veri: agg.toplamGecerli > 0,
+      };
+    }).sort((a, b) => a.ilce.ad.localeCompare(b.ilce.ad, "tr"));
+  }, [seciliIlId, ilceler, okullar, sandiklar, oylarBySecim, partiById]);
+
+  const seciliIlAgg = useMemo(() => {
+    if (!seciliIlId) return null;
+    const ids = ilSandikIds[seciliIlId] ?? new Set<string>();
+    const agg = aggregate(ids);
+    const ranking = Object.entries(agg.sums)
+      .map(([pid, v]) => ({ parti: partiById[pid], oy: v, oran: agg.toplamGecerli > 0 ? (v / agg.toplamGecerli) * 100 : 0 }))
+      .filter((r) => r.parti)
+      .sort((a, b) => b.oy - a.oy);
+    return { ...agg, ranking, toplamSandik: ids.size };
+  }, [seciliIlId, ilSandikIds, oylarBySecim, partiById]);
+
+  const hoverIl = hoverIlId ? ilSonucMap[hoverIlId] : null;
+  const hoverIlAd = hoverIlId ? iller.find((i) => i.id === hoverIlId)?.ad : null;
+
+  return (
+    <div className="space-y-4">
+      {/* Header & seçim türü */}
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Detaylı Görünüm</h1>
+          <p className="text-sm text-muted-foreground">Türkiye geneli canlı sonuç haritası</p>
+        </div>
+        <Tabs value={secim} onValueChange={(v) => setSecim(v as SecimTuru)}>
+          <TabsList>
+            {SECIM_TURLERI.filter((t) => t.value !== "ilce_belediye").map((t) => (
+              <TabsTrigger key={t.value} value={t.value}>{t.kisa}</TabsTrigger>
+            ))}
+            <TabsTrigger value="ilce_belediye">{secimKisa("ilce_belediye")}</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </div>
+
+      {/* Ulusal şerit — her zaman görünür */}
+      <Card className="overflow-hidden border-primary/20 bg-gradient-to-br from-primary/5 via-background to-accent/5">
+        <CardContent className="pt-5 pb-5 space-y-4">
+          <div className="grid gap-3 grid-cols-2 lg:grid-cols-5">
+            <NationalKpi icon={<Activity className="w-4 h-4" />} label="Açılan Sandık" value={`${genel.giriliSandikSayisi.toLocaleString("tr")} / ${genel.toplamSandik.toLocaleString("tr")}`} sub={`%${sandikIlerleme.toFixed(1)}`} />
+            <NationalKpi icon={<Users className="w-4 h-4" />} label="Toplam Seçmen" value={genel.tSecmen.toLocaleString("tr")} />
+            <NationalKpi icon={<Vote className="w-4 h-4" />} label="Kullanılan" value={genel.kullanilan.toLocaleString("tr")} sub={`%${katilim.toFixed(1)} katılım`} />
+            <NationalKpi icon={<CheckCircle2 className="w-4 h-4 text-success" />} label="Geçerli" value={genel.toplamGecerli.toLocaleString("tr")} />
+            <NationalKpi icon={<AlertTriangle className="w-4 h-4 text-warning" />} label="Geçersiz" value={genel.gecersiz.toLocaleString("tr")} />
+          </div>
+          {/* Türkiye geneli parti şeridi */}
+          {genel.ranking.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Trophy className="w-3.5 h-3.5" /> Türkiye Geneli Oy Oranları — {secimKisa(secim)}
+              </div>
+              <div className="flex h-6 w-full overflow-hidden rounded-md border">
+                {genel.ranking.map((r) => (
+                  <div key={r.parti.id}
+                    className="h-full transition-all hover:opacity-90"
+                    style={{ width: `${r.oran}%`, backgroundColor: r.parti.renk || "#888" }}
+                    title={`${r.parti.kisaltma || r.parti.ad} %${r.oran.toFixed(2)}`} />
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                {genel.ranking.slice(0, 6).map((r) => (
+                  <span key={r.parti.id} className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: r.parti.renk || "#888" }} />
+                    <span className="font-medium">{r.parti.kisaltma || r.parti.ad}</span>
+                    <span className="tabular-nums text-muted-foreground">%{r.oran.toFixed(1)}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        {/* Harita */}
+        <Card className="lg:col-span-2 overflow-hidden">
+          <CardHeader className="pb-2 flex-row items-center justify-between">
+            <div>
+              <CardTitle className="text-base flex items-center gap-2">
+                <MapPin className="w-4 h-4 text-primary" />
+                {seciliIl ? `${seciliIl.ad} — İlçe Görünümü` : "Türkiye Haritası"}
+              </CardTitle>
+              <p className="text-xs text-muted-foreground mt-1">
+                {seciliIl ? "Bir ilçeye tıklayın · Türkiye'ye dönmek için 'Geri'" : "Detay için bir ile tıklayın"}
+              </p>
+            </div>
+            {seciliIl && (
+              <Button variant="ghost" size="sm" onClick={() => setSeciliIlId(null)}>
+                <ArrowLeft className="w-4 h-4 mr-1" /> Türkiye
+              </Button>
+            )}
+          </CardHeader>
+          <CardContent>
+            {!seciliIl ? (
+              <div className="relative">
+                <svg viewBox="0 0 800 380" className="w-full h-auto">
+                  <defs>
+                    <pattern id="noData" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
+                      <rect width="6" height="6" fill="hsl(var(--muted))" />
+                      <line x1="0" y1="0" x2="0" y2="6" stroke="hsl(var(--muted-foreground)/0.25)" strokeWidth="1" />
+                    </pattern>
+                  </defs>
+                  {mapPaths.map((p: any, idx: number) => {
+                    const sonuc = p.il ? ilSonucMap[p.il.id] : null;
+                    const fill = sonuc?.veri && sonuc.winner ? sonuc.winner.renk || "hsl(var(--primary))" : "url(#noData)";
+                    const isHover = hoverIlId && p.il?.id === hoverIlId;
+                    return (
+                      <path key={idx} d={p.d}
+                        fill={fill}
+                        stroke={isHover ? "hsl(var(--foreground))" : "hsl(var(--background))"}
+                        strokeWidth={isHover ? 1.5 : 0.6}
+                        opacity={sonuc?.veri ? (0.55 + Math.min(0.45, (sonuc.oran / 100) * 0.9)) : 1}
+                        className="cursor-pointer transition-opacity"
+                        onMouseEnter={() => p.il && setHoverIlId(p.il.id)}
+                        onMouseLeave={() => setHoverIlId(null)}
+                        onClick={() => p.il && setSeciliIlId(p.il.id)}
+                      />
+                    );
+                  })}
+                </svg>
+                {/* Hover tooltip card */}
+                {hoverIlId && hoverIl && (
+                  <div className="absolute top-2 right-2 bg-card/95 backdrop-blur border rounded-lg shadow-lg p-3 text-xs min-w-[180px] pointer-events-none">
+                    <p className="font-semibold text-sm mb-1">{hoverIlAd}</p>
+                    {hoverIl.veri ? (
+                      <>
+                        <div className="flex items-center gap-2">
+                          <span className="w-2.5 h-2.5 rounded" style={{ backgroundColor: hoverIl.winner?.renk || "#888" }} />
+                          <span className="font-medium">{hoverIl.winner?.kisaltma || hoverIl.winner?.ad}</span>
+                          <span className="tabular-nums ml-auto">%{hoverIl.oran.toFixed(1)}</span>
+                        </div>
+                        <p className="text-muted-foreground mt-1">Toplam geçerli: {hoverIl.toplam.toLocaleString("tr")}</p>
+                      </>
+                    ) : <p className="text-muted-foreground">Henüz veri yok</p>}
+                  </div>
+                )}
+                {/* Lejant */}
+                <div className="flex flex-wrap items-center gap-3 mt-3 px-1">
+                  <span className="text-xs text-muted-foreground">Önde gelen parti:</span>
+                  {partiler.slice(0, 8).map((p) => {
+                    const has = Object.values(ilSonucMap).some((v) => v.winner?.id === p.id);
+                    if (!has) return null;
+                    return (
+                      <span key={p.id} className="inline-flex items-center gap-1.5 text-xs">
+                        <span className="w-3 h-3 rounded-sm" style={{ backgroundColor: p.renk || "#888" }} />
+                        {p.kisaltma || p.ad}
+                      </span>
+                    );
+                  })}
+                  <span className="inline-flex items-center gap-1.5 text-xs ml-auto">
+                    <span className="w-3 h-3 rounded-sm bg-muted border" />
+                    Veri yok
+                  </span>
+                </div>
+              </div>
+            ) : (
+              // İlçe ızgara fallback (sadece SVG ilçe yoksa)
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 max-h-[460px] overflow-y-auto pr-1">
+                {seciliIlIlceler.map((row) => (
+                  <div key={row.ilce.id}
+                    className="rounded-lg border p-3 transition hover:shadow-md"
+                    style={{
+                      borderColor: row.veri ? (row.winner?.renk || "transparent") : undefined,
+                      backgroundColor: row.veri && row.winner?.renk ? `${row.winner.renk}14` : undefined,
+                    }}>
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-medium text-sm">{row.ilce.ad}</p>
+                      {row.veri && row.winner ? (
+                        <Badge style={{ backgroundColor: row.winner.renk || "#888", color: "#fff" }} className="border-0">
+                          {row.winner.kisaltma || row.winner.ad}
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-muted-foreground">veri yok</Badge>
+                      )}
+                    </div>
+                    <div className="mt-2 text-xs text-muted-foreground flex justify-between">
+                      <span>Sandık: {row.giriliSandik}/{row.sandikSayisi}</span>
+                      {row.veri && <span className="tabular-nums font-medium text-foreground">%{row.oran.toFixed(1)}</span>}
+                    </div>
+                  </div>
+                ))}
+                {seciliIlIlceler.length === 0 && <p className="text-sm text-muted-foreground">İlçe bulunamadı.</p>}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Yan panel: ya seçili il sonucu ya da küresel sıralama */}
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base flex items-center gap-2">
+              <Trophy className="w-4 h-4 text-primary" />
+              {seciliIl ? `${seciliIl.ad} Sıralaması` : "Türkiye Geneli Sıralama"}
+            </CardTitle>
+            <p className="text-xs text-muted-foreground">{secimKisa(secim)}</p>
+          </CardHeader>
+          <CardContent className="space-y-2 max-h-[520px] overflow-y-auto">
+            {(seciliIl ? seciliIlAgg?.ranking : genel.ranking)?.length ? (
+              (seciliIl ? seciliIlAgg!.ranking : genel.ranking).map((r, idx) => (
+                <div key={r.parti.id} className="space-y-1">
+                  <div className="flex items-center gap-2 text-sm">
+                    <span className="w-5 text-xs font-semibold text-muted-foreground">{idx + 1}</span>
+                    <span className="w-3 h-3 rounded shrink-0" style={{ backgroundColor: r.parti.renk || "#888" }} />
+                    <span className="font-medium flex-1 truncate">{r.parti.kisaltma || r.parti.ad}</span>
+                    <span className="tabular-nums text-xs">{r.oy.toLocaleString("tr")}</span>
+                    <Badge variant="secondary" className="tabular-nums text-xs">%{r.oran.toFixed(1)}</Badge>
+                  </div>
+                  <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
+                    <div className="h-full rounded-full transition-all" style={{ width: `${r.oran}%`, backgroundColor: r.parti.renk || "#888" }} />
+                  </div>
+                </div>
+              ))
+            ) : (
+              <p className="text-sm text-muted-foreground py-8 text-center">Henüz oy verisi yok.</p>
+            )}
+            {seciliIl && seciliIlAgg && (
+              <div className="border-t pt-3 mt-3 text-xs text-muted-foreground space-y-1">
+                <p>Sandık: <strong className="text-foreground">{seciliIlAgg.giriliSandikSayisi}/{seciliIlAgg.toplamSandik}</strong></p>
+                <p>Geçerli oy: <strong className="text-foreground">{seciliIlAgg.toplamGecerli.toLocaleString("tr")}</strong></p>
+                <p>Geçersiz: <strong className="text-foreground">{seciliIlAgg.gecersiz.toLocaleString("tr")}</strong></p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+const NationalKpi = ({ icon, label, value, sub }: { icon: React.ReactNode; label: string; value: string; sub?: string }) => (
+  <div className="rounded-lg bg-background/60 backdrop-blur border p-3">
+    <div className="flex items-center gap-1.5 text-muted-foreground text-[11px] mb-1">{icon}<span className="truncate">{label}</span></div>
+    <p className="text-base sm:text-lg font-bold tabular-nums">{value}</p>
+    {sub && <p className="text-[10px] text-muted-foreground mt-0.5">{sub}</p>}
+  </div>
+);
+
+export default DetayliGorunum;
