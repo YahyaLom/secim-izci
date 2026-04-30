@@ -283,6 +283,21 @@ const DetayliGorunum = () => {
     return { ...agg, ranking, toplamSandik: ids.size };
   }, [seciliIlId, ilSandikIds, oylarBySecim, partiById]);
 
+  const seciliIlceAgg = useMemo(() => {
+    if (!seciliIlceId) return null;
+    const okulIds = okullar.filter((o) => o.ilce_id === seciliIlceId).map((o) => o.id);
+    const ids = new Set(sandiklar.filter((s) => okulIds.includes(s.okul_id)).map((s) => s.id));
+    const agg = aggregate(ids);
+    const tSecmen = sandiklar
+      .filter((s) => okulIds.includes(s.okul_id))
+      .reduce((a, s) => a + (s.toplam_secmen || 0), 0);
+    const ranking = Object.entries(agg.sums)
+      .map(([pid, v]) => ({ parti: partiById[pid], oy: v, oran: agg.toplamGecerli > 0 ? (v / agg.toplamGecerli) * 100 : 0 }))
+      .filter((r) => r.parti)
+      .sort((a, b) => b.oy - a.oy);
+    return { ...agg, ranking, toplamSandik: ids.size, tSecmen };
+  }, [seciliIlceId, okullar, sandiklar, oylarBySecim, partiById]);
+
   const hoverIl = hoverIlId ? ilSonucMap[hoverIlId] : null;
   const hoverIlAd = hoverIlId ? iller.find((i) => i.id === hoverIlId)?.ad : null;
 
