@@ -364,10 +364,10 @@ const DetayliGorunum = () => {
             <div>
               <CardTitle className="text-base flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-primary" />
-                {seciliIl ? `${seciliIl.ad} — İlçe Görünümü` : "Türkiye Haritası"}
+                {seciliIl ? `${seciliIl.ad}${seciliIlceRow ? ` › ${seciliIlceRow.ilce.ad}` : " — İlçe Görünümü"}` : "Türkiye Haritası"}
               </CardTitle>
               <p className="text-xs text-muted-foreground mt-1">
-                {seciliIl ? "Bir ilçeye tıklayın · Türkiye'ye dönmek için 'Geri'" : "Detay için bir ile tıklayın"}
+                {seciliIl ? (seciliIlceId ? "İlçe seçili · başka bir ilçeye tıklayın veya seçimi kaldırın" : "Detay için bir ilçeye tıklayın · Türkiye'ye 'Geri'") : "Detay için bir ile tıklayın"}
               </p>
             </div>
             {seciliIl && (
