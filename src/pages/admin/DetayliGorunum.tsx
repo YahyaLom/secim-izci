@@ -53,6 +53,7 @@ const DetayliGorunum = () => {
 
   const [secim, setSecim] = useState<SecimTuru>("il_belediye");
   const [seciliIlId, setSeciliIlId] = useState<string | null>(null);
+  const [seciliIlceId, setSeciliIlceId] = useState<string | null>(null);
   const [hoverIlId, setHoverIlId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -165,19 +166,43 @@ const DetayliGorunum = () => {
   const katilim = genel.tSecmen > 0 ? (genel.kullanilan / genel.tSecmen) * 100 : 0;
   const sandikIlerleme = genel.toplamSandik > 0 ? (genel.giriliSandikSayisi / genel.toplamSandik) * 100 : 0;
 
-  // ----- harita path'leri -----
-  const mapPaths = useMemo(() => {
-    if (!geo) return [];
-    const proj = geoMercator().fitSize([800, 380], geo);
+  // ----- harita path'leri (dinamik viewBox ile orantı korunur) -----
+  const W = 800;
+  const PAD = 8;
+  const buildPaths = (g: any, baseHeight: number) => {
+    if (!g) return { paths: [] as any[], viewBox: `0 0 ${W} ${baseHeight}`, height: baseHeight };
+    // Önce sahte projeksiyonla geojson bounds'unu ölç, oran-koruyan viewBox üret
+    const proj = geoMercator().fitExtent([[PAD, PAD], [W - PAD, baseHeight - PAD]], g);
     const pathGen = geoPath(proj);
-    return geo.features.map((f: any) => {
-      const key = matchKey(f.properties?.name ?? "");
-      const il = ilByKey[key];
-      const d = pathGen(f) || "";
-      const centroid = pathGen.centroid(f);
-      return { feature: f, key, il, d, name: f.properties?.name as string, centroid };
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    g.features.forEach((f: any) => {
+      const b = pathGen.bounds(f);
+      if (b[0][0] < minX) minX = b[0][0];
+      if (b[0][1] < minY) minY = b[0][1];
+      if (b[1][0] > maxX) maxX = b[1][0];
+      if (b[1][1] > maxY) maxY = b[1][1];
     });
+    const w = Math.max(1, maxX - minX + PAD * 2);
+    const h = Math.max(1, maxY - minY + PAD * 2);
+    const vb = `${minX - PAD} ${minY - PAD} ${w} ${h}`;
+    const paths = g.features.map((f: any, idx: number) => ({
+      feature: f, idx,
+      d: pathGen(f) || "",
+      name: f.properties?.name as string,
+      centroid: pathGen.centroid(f),
+    }));
+    return { paths, viewBox: vb, height: h };
+  };
+
+  const ilMap = useMemo(() => {
+    const r = buildPaths(geo, 380);
+    const paths = r.paths.map((p) => {
+      const key = matchKey(p.name ?? "");
+      return { ...p, key, il: ilByKey[key] };
+    });
+    return { ...r, paths };
   }, [geo, ilByKey]);
+  const mapPaths = ilMap.paths;
 
   const seciliIl = useMemo(() => iller.find((i) => i.id === seciliIlId) ?? null, [iller, seciliIlId]);
 
@@ -229,25 +254,23 @@ const DetayliGorunum = () => {
     return m;
   }, [ilceler, seciliIlId]);
 
-  const ilceMapPaths = useMemo(() => {
-    if (!ilceGeo) return [];
-    const proj = geoMercator().fitSize([800, 460], ilceGeo);
-    const pathGen = geoPath(proj);
-    return ilceGeo.features.map((f: any, idx: number) => {
-      const key = matchKey(f.properties?.name ?? "");
+  const ilceMap = useMemo(() => {
+    const r = buildPaths(ilceGeo, 460);
+    const paths = r.paths.map((p) => {
+      const key = matchKey(p.name ?? "");
       const ilce = ilceByKey[key];
       const row = ilce ? ilceRowById[ilce.id] : null;
-      return {
-        idx,
-        d: pathGen(f) || "",
-        name: f.properties?.name as string,
-        ilce,
-        row,
-      };
+      return { ...p, ilce, row };
     });
+    return { ...r, paths };
   }, [ilceGeo, ilceByKey, ilceRowById]);
+  const ilceMapPaths = ilceMap.paths;
 
   const hoverIlceRow = hoverIlceId ? ilceRowById[hoverIlceId] : null;
+  const seciliIlceRow = seciliIlceId ? ilceRowById[seciliIlceId] : null;
+
+  // Reset ilçe seçimi il değişince
+  useEffect(() => { setSeciliIlceId(null); }, [seciliIlId]);
 
   const seciliIlAgg = useMemo(() => {
     if (!seciliIlId) return null;
