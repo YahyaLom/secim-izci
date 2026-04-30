@@ -541,13 +541,24 @@ const DetayliGorunum = () => {
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
               <Trophy className="w-4 h-4 text-primary" />
-              {seciliIl ? `${seciliIl.ad} Sıralaması` : "Türkiye Geneli Sıralama"}
+              {seciliIlceRow ? `${seciliIlceRow.ilce.ad} Sıralaması` : seciliIl ? `${seciliIl.ad} Sıralaması` : "Türkiye Geneli Sıralama"}
             </CardTitle>
-            <p className="text-xs text-muted-foreground">{secimKisa(secim)}</p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground">{secimKisa(secim)}</p>
+              {seciliIlceId && (
+                <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => setSeciliIlceId(null)}>
+                  <ArrowLeft className="w-3 h-3 mr-1" /> İl
+                </Button>
+              )}
+            </div>
           </CardHeader>
           <CardContent className="space-y-2 max-h-[520px] overflow-y-auto">
-            {(seciliIl ? seciliIlAgg?.ranking : genel.ranking)?.length ? (
-              (seciliIl ? seciliIlAgg!.ranking : genel.ranking).map((r, idx) => (
+            {(() => {
+              const activeRanking = seciliIlceAgg ? seciliIlceAgg.ranking
+                : seciliIl ? seciliIlAgg?.ranking
+                : genel.ranking;
+              return activeRanking?.length ? (
+                activeRanking.map((r, idx) => (
                 <div key={r.parti.id} className="space-y-1">
                   <div className="flex items-center gap-2 text-sm">
                     <span className="w-5 text-xs font-semibold text-muted-foreground">{idx + 1}</span>
@@ -560,11 +571,20 @@ const DetayliGorunum = () => {
                     <div className="h-full rounded-full transition-all" style={{ width: `${r.oran}%`, backgroundColor: r.parti.renk || "#888" }} />
                   </div>
                 </div>
-              ))
-            ) : (
-              <p className="text-sm text-muted-foreground py-8 text-center">Henüz oy verisi yok.</p>
-            )}
-            {seciliIl && seciliIlAgg && (
+                ))
+              ) : (
+                <p className="text-sm text-muted-foreground py-8 text-center">Henüz oy verisi yok.</p>
+              );
+            })()}
+            {seciliIlceAgg ? (
+              <div className="border-t pt-3 mt-3 text-xs text-muted-foreground space-y-1">
+                <p>Sandık: <strong className="text-foreground">{seciliIlceAgg.giriliSandikSayisi}/{seciliIlceAgg.toplamSandik}</strong></p>
+                <p>Toplam seçmen: <strong className="text-foreground">{seciliIlceAgg.tSecmen.toLocaleString("tr")}</strong></p>
+                <p>Kullanılan: <strong className="text-foreground">{seciliIlceAgg.kullanilan.toLocaleString("tr")}</strong></p>
+                <p>Geçerli oy: <strong className="text-foreground">{seciliIlceAgg.toplamGecerli.toLocaleString("tr")}</strong></p>
+                <p>Geçersiz: <strong className="text-foreground">{seciliIlceAgg.gecersiz.toLocaleString("tr")}</strong></p>
+              </div>
+            ) : seciliIl && seciliIlAgg && (
               <div className="border-t pt-3 mt-3 text-xs text-muted-foreground space-y-1">
                 <p>Sandık: <strong className="text-foreground">{seciliIlAgg.giriliSandikSayisi}/{seciliIlAgg.toplamSandik}</strong></p>
                 <p>Geçerli oy: <strong className="text-foreground">{seciliIlAgg.toplamGecerli.toLocaleString("tr")}</strong></p>
