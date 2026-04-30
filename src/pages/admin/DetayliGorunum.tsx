@@ -364,7 +364,7 @@ const DetayliGorunum = () => {
           <CardContent>
             {!seciliIl ? (
               <div className="relative">
-                <svg viewBox="0 0 800 380" className="w-full h-auto">
+                <svg viewBox={ilMap.viewBox} className="w-full h-auto" preserveAspectRatio="xMidYMid meet">
                   <defs>
                     <pattern id="noData" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
                       <rect width="6" height="6" fill="hsl(var(--muted))" />
@@ -426,7 +426,7 @@ const DetayliGorunum = () => {
               </div>
             ) : ilceGeo && ilceMapPaths.length > 0 ? (
               <div className="relative">
-                <svg viewBox="0 0 800 460" className="w-full h-auto">
+                <svg viewBox={ilceMap.viewBox} className="w-full h-auto" preserveAspectRatio="xMidYMid meet">
                   <defs>
                     <pattern id="noDataIlce" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
                       <rect width="6" height="6" fill="hsl(var(--muted))" />
@@ -436,15 +436,17 @@ const DetayliGorunum = () => {
                   {ilceMapPaths.map((p) => {
                     const fill = p.row?.veri && p.row.winner ? p.row.winner.renk || "hsl(var(--primary))" : "url(#noDataIlce)";
                     const isHover = hoverIlceId && p.ilce?.id === hoverIlceId;
+                    const isSelected = seciliIlceId && p.ilce?.id === seciliIlceId;
                     return (
                       <path key={p.idx} d={p.d}
                         fill={fill}
-                        stroke={isHover ? "hsl(var(--foreground))" : "hsl(var(--background))"}
-                        strokeWidth={isHover ? 1.5 : 0.6}
+                        stroke={isSelected ? "hsl(var(--primary))" : isHover ? "hsl(var(--foreground))" : "hsl(var(--background))"}
+                        strokeWidth={isSelected ? 2 : isHover ? 1.5 : 0.6}
                         opacity={p.row?.veri ? (0.55 + Math.min(0.45, ((p.row.oran || 0) / 100) * 0.9)) : 1}
                         className="cursor-pointer transition-opacity"
                         onMouseEnter={() => p.ilce && setHoverIlceId(p.ilce.id)}
                         onMouseLeave={() => setHoverIlceId(null)}
+                        onClick={() => p.ilce && setSeciliIlceId(p.ilce.id === seciliIlceId ? null : p.ilce.id)}
                       />
                     );
                   })}
