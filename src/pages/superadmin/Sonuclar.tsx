@@ -7,7 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { NumberInput } from "@/components/NumberInput";
 import { toast } from "sonner";
-import { Pencil, ArrowLeft } from "lucide-react";
+import { Pencil, ArrowLeft, RotateCcw, Trash2 } from "lucide-react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { SECIM_TURLERI, SecimTuru, secimLabel, secimKisa, partilerForSandik, KapsamRow } from "@/lib/secim";
 
 interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; logo_url?: string | null; }
@@ -27,6 +31,42 @@ const SandikListesi = () => {
   const [profiles, setProfiles] = useState<Record<string, { username: string; full_name: string | null }>>({});
   const [search, setSearch] = useState("");
   const [secim, setSecim] = useState<SecimTuru>("il_belediye");
+  const [busy, setBusy] = useState<null | "reset" | "delete">(null);
+
+  const reload = async () => {
+    const [sa, so] = await Promise.all([
+      supabase.from("sandiklar").select("*"),
+      supabase.from("sandik_sonuclari").select("*"),
+    ]);
+    setSandiklar((sa.data ?? []) as any);
+    setSonuclar((so.data ?? []) as any);
+  };
+
+  const handleReset = async () => {
+    setBusy("reset");
+    // Önce parti oyları, sonra sandık sonuçları
+    const { error: e1 } = await supabase.from("parti_oylari").delete().not("id", "is", null);
+    if (e1) { setBusy(null); return toast.error("Parti oyları silinemedi: " + e1.message); }
+    const { error: e2 } = await supabase.from("sandik_sonuclari").delete().not("id", "is", null);
+    if (e2) { setBusy(null); return toast.error("Sandık sonuçları silinemedi: " + e2.message); }
+    await reload();
+    setBusy(null);
+    toast.success("Tüm sandık verileri sıfırlandı");
+  };
+
+  const handleDeleteAll = async () => {
+    setBusy("delete");
+    // Bağımlılık sırası: parti_oylari → sandik_sonuclari → musahit_sandik → sandiklar
+    const tables: ("parti_oylari" | "sandik_sonuclari" | "musahit_sandik" | "sandiklar")[] =
+      ["parti_oylari", "sandik_sonuclari", "musahit_sandik", "sandiklar"];
+    for (const t of tables) {
+      const { error } = await supabase.from(t).delete().not("id", "is", null);
+      if (error) { setBusy(null); return toast.error(`${t} silinemedi: ${error.message}`); }
+    }
+    await reload();
+    setBusy(null);
+    toast.success("Tüm sandıklar silindi");
+  };
 
   useEffect(() => {
     (async () => {
@@ -71,11 +111,63 @@ const SandikListesi = () => {
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h2 className="text-xl font-semibold">Sandık Sonuçları ({filtered.length})</h2>
-        <input
-          className="px-3 py-2 border rounded-lg bg-background text-sm w-full sm:w-80"
-          placeholder="Sandık no, okul, ilçe veya il ara..."
-          value={search} onChange={(e) => setSearch(e.target.value)}
-        />
+        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+          <input
+            className="px-3 py-2 border rounded-lg bg-background text-sm flex-1 sm:w-80"
+            placeholder="Sandık no, okul, ilçe veya il ara..."
+            value={search} onChange={(e) => setSearch(e.target.value)}
+          />
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="outline" size="sm" disabled={!!busy}>
+                <RotateCcw className="w-4 h-4 sm:mr-1" />
+                <span className="hidden sm:inline">Verileri Sıfırla</span>
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Tüm sandık verileri sıfırlansın mı?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Tüm sandıklardaki kullanılan oy, geçersiz oy ve parti oyları kalıcı olarak silinir.
+                  Sandıklar, okullar ve atamalar korunur. Bu işlem geri alınamaz.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Vazgeç</AlertDialogCancel>
+                <AlertDialogAction onClick={handleReset} disabled={busy === "reset"}>
+                  {busy === "reset" ? "Sıfırlanıyor..." : "Evet, sıfırla"}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="destructive" size="sm" disabled={!!busy}>
+                <Trash2 className="w-4 h-4 sm:mr-1" />
+                <span className="hidden sm:inline">Tüm Sandıkları Sil</span>
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Tüm sandıklar silinsin mi?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Tüm sandıklar, sandık sonuçları, parti oyları ve müşahit-sandık atamaları
+                  kalıcı olarak silinir. Okullar, ilçeler ve iller korunur. Bu işlem geri alınamaz.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Vazgeç</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={handleDeleteAll}
+                  disabled={busy === "delete"}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                >
+                  {busy === "delete" ? "Siliniyor..." : "Evet, hepsini sil"}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
       </div>
       <Tabs value={secim} onValueChange={(v) => setSecim(v as SecimTuru)}>
         <TabsList className="grid w-full grid-cols-3 h-auto">
