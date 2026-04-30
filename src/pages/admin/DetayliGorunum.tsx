@@ -53,6 +53,7 @@ const DetayliGorunum = () => {
 
   const [secim, setSecim] = useState<SecimTuru>("il_belediye");
   const [seciliIlId, setSeciliIlId] = useState<string | null>(null);
+  const [seciliIlceId, setSeciliIlceId] = useState<string | null>(null);
   const [hoverIlId, setHoverIlId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -165,19 +166,43 @@ const DetayliGorunum = () => {
   const katilim = genel.tSecmen > 0 ? (genel.kullanilan / genel.tSecmen) * 100 : 0;
   const sandikIlerleme = genel.toplamSandik > 0 ? (genel.giriliSandikSayisi / genel.toplamSandik) * 100 : 0;
 
-  // ----- harita path'leri -----
-  const mapPaths = useMemo(() => {
-    if (!geo) return [];
-    const proj = geoMercator().fitSize([800, 380], geo);
+  // ----- harita path'leri (dinamik viewBox ile orantı korunur) -----
+  const W = 800;
+  const PAD = 8;
+  const buildPaths = (g: any, baseHeight: number) => {
+    if (!g) return { paths: [] as any[], viewBox: `0 0 ${W} ${baseHeight}`, height: baseHeight };
+    // Önce sahte projeksiyonla geojson bounds'unu ölç, oran-koruyan viewBox üret
+    const proj = geoMercator().fitExtent([[PAD, PAD], [W - PAD, baseHeight - PAD]], g);
     const pathGen = geoPath(proj);
-    return geo.features.map((f: any) => {
-      const key = matchKey(f.properties?.name ?? "");
-      const il = ilByKey[key];
-      const d = pathGen(f) || "";
-      const centroid = pathGen.centroid(f);
-      return { feature: f, key, il, d, name: f.properties?.name as string, centroid };
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    g.features.forEach((f: any) => {
+      const b = pathGen.bounds(f);
+      if (b[0][0] < minX) minX = b[0][0];
+      if (b[0][1] < minY) minY = b[0][1];
+      if (b[1][0] > maxX) maxX = b[1][0];
+      if (b[1][1] > maxY) maxY = b[1][1];
     });
+    const w = Math.max(1, maxX - minX + PAD * 2);
+    const h = Math.max(1, maxY - minY + PAD * 2);
+    const vb = `${minX - PAD} ${minY - PAD} ${w} ${h}`;
+    const paths = g.features.map((f: any, idx: number) => ({
+      feature: f, idx,
+      d: pathGen(f) || "",
+      name: f.properties?.name as string,
+      centroid: pathGen.centroid(f),
+    }));
+    return { paths, viewBox: vb, height: h };
+  };
+
+  const ilMap = useMemo(() => {
+    const r = buildPaths(geo, 380);
+    const paths = r.paths.map((p) => {
+      const key = matchKey(p.name ?? "");
+      return { ...p, key, il: ilByKey[key] };
+    });
+    return { ...r, paths };
   }, [geo, ilByKey]);
+  const mapPaths = ilMap.paths;
 
   const seciliIl = useMemo(() => iller.find((i) => i.id === seciliIlId) ?? null, [iller, seciliIlId]);
 
@@ -229,25 +254,23 @@ const DetayliGorunum = () => {
     return m;
   }, [ilceler, seciliIlId]);
 
-  const ilceMapPaths = useMemo(() => {
-    if (!ilceGeo) return [];
-    const proj = geoMercator().fitSize([800, 460], ilceGeo);
-    const pathGen = geoPath(proj);
-    return ilceGeo.features.map((f: any, idx: number) => {
-      const key = matchKey(f.properties?.name ?? "");
+  const ilceMap = useMemo(() => {
+    const r = buildPaths(ilceGeo, 460);
+    const paths = r.paths.map((p) => {
+      const key = matchKey(p.name ?? "");
       const ilce = ilceByKey[key];
       const row = ilce ? ilceRowById[ilce.id] : null;
-      return {
-        idx,
-        d: pathGen(f) || "",
-        name: f.properties?.name as string,
-        ilce,
-        row,
-      };
+      return { ...p, ilce, row };
     });
+    return { ...r, paths };
   }, [ilceGeo, ilceByKey, ilceRowById]);
+  const ilceMapPaths = ilceMap.paths;
 
   const hoverIlceRow = hoverIlceId ? ilceRowById[hoverIlceId] : null;
+  const seciliIlceRow = seciliIlceId ? ilceRowById[seciliIlceId] : null;
+
+  // Reset ilçe seçimi il değişince
+  useEffect(() => { setSeciliIlceId(null); }, [seciliIlId]);
 
   const seciliIlAgg = useMemo(() => {
     if (!seciliIlId) return null;
@@ -259,6 +282,21 @@ const DetayliGorunum = () => {
       .sort((a, b) => b.oy - a.oy);
     return { ...agg, ranking, toplamSandik: ids.size };
   }, [seciliIlId, ilSandikIds, oylarBySecim, partiById]);
+
+  const seciliIlceAgg = useMemo(() => {
+    if (!seciliIlceId) return null;
+    const okulIds = okullar.filter((o) => o.ilce_id === seciliIlceId).map((o) => o.id);
+    const ids = new Set(sandiklar.filter((s) => okulIds.includes(s.okul_id)).map((s) => s.id));
+    const agg = aggregate(ids);
+    const tSecmen = sandiklar
+      .filter((s) => okulIds.includes(s.okul_id))
+      .reduce((a, s) => a + (s.toplam_secmen || 0), 0);
+    const ranking = Object.entries(agg.sums)
+      .map(([pid, v]) => ({ parti: partiById[pid], oy: v, oran: agg.toplamGecerli > 0 ? (v / agg.toplamGecerli) * 100 : 0 }))
+      .filter((r) => r.parti)
+      .sort((a, b) => b.oy - a.oy);
+    return { ...agg, ranking, toplamSandik: ids.size, tSecmen };
+  }, [seciliIlceId, okullar, sandiklar, oylarBySecim, partiById]);
 
   const hoverIl = hoverIlId ? ilSonucMap[hoverIlId] : null;
   const hoverIlAd = hoverIlId ? iller.find((i) => i.id === hoverIlId)?.ad : null;
@@ -326,10 +364,10 @@ const DetayliGorunum = () => {
             <div>
               <CardTitle className="text-base flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-primary" />
-                {seciliIl ? `${seciliIl.ad} — İlçe Görünümü` : "Türkiye Haritası"}
+                {seciliIl ? `${seciliIl.ad}${seciliIlceRow ? ` › ${seciliIlceRow.ilce.ad}` : " — İlçe Görünümü"}` : "Türkiye Haritası"}
               </CardTitle>
               <p className="text-xs text-muted-foreground mt-1">
-                {seciliIl ? "Bir ilçeye tıklayın · Türkiye'ye dönmek için 'Geri'" : "Detay için bir ile tıklayın"}
+                {seciliIl ? (seciliIlceId ? "İlçe seçili · başka bir ilçeye tıklayın veya seçimi kaldırın" : "Detay için bir ilçeye tıklayın · Türkiye'ye 'Geri'") : "Detay için bir ile tıklayın"}
               </p>
             </div>
             {seciliIl && (
@@ -341,7 +379,7 @@ const DetayliGorunum = () => {
           <CardContent>
             {!seciliIl ? (
               <div className="relative">
-                <svg viewBox="0 0 800 380" className="w-full h-auto">
+                <svg viewBox={ilMap.viewBox} className="w-full h-auto" preserveAspectRatio="xMidYMid meet">
                   <defs>
                     <pattern id="noData" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
                       <rect width="6" height="6" fill="hsl(var(--muted))" />
@@ -403,7 +441,7 @@ const DetayliGorunum = () => {
               </div>
             ) : ilceGeo && ilceMapPaths.length > 0 ? (
               <div className="relative">
-                <svg viewBox="0 0 800 460" className="w-full h-auto">
+                <svg viewBox={ilceMap.viewBox} className="w-full h-auto" preserveAspectRatio="xMidYMid meet">
                   <defs>
                     <pattern id="noDataIlce" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
                       <rect width="6" height="6" fill="hsl(var(--muted))" />
@@ -413,15 +451,17 @@ const DetayliGorunum = () => {
                   {ilceMapPaths.map((p) => {
                     const fill = p.row?.veri && p.row.winner ? p.row.winner.renk || "hsl(var(--primary))" : "url(#noDataIlce)";
                     const isHover = hoverIlceId && p.ilce?.id === hoverIlceId;
+                    const isSelected = seciliIlceId && p.ilce?.id === seciliIlceId;
                     return (
                       <path key={p.idx} d={p.d}
                         fill={fill}
-                        stroke={isHover ? "hsl(var(--foreground))" : "hsl(var(--background))"}
-                        strokeWidth={isHover ? 1.5 : 0.6}
+                        stroke={isSelected ? "hsl(var(--primary))" : isHover ? "hsl(var(--foreground))" : "hsl(var(--background))"}
+                        strokeWidth={isSelected ? 2 : isHover ? 1.5 : 0.6}
                         opacity={p.row?.veri ? (0.55 + Math.min(0.45, ((p.row.oran || 0) / 100) * 0.9)) : 1}
                         className="cursor-pointer transition-opacity"
                         onMouseEnter={() => p.ilce && setHoverIlceId(p.ilce.id)}
                         onMouseLeave={() => setHoverIlceId(null)}
+                        onClick={() => p.ilce && setSeciliIlceId(p.ilce.id === seciliIlceId ? null : p.ilce.id)}
                       />
                     );
                   })}
@@ -501,13 +541,24 @@ const DetayliGorunum = () => {
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
               <Trophy className="w-4 h-4 text-primary" />
-              {seciliIl ? `${seciliIl.ad} Sıralaması` : "Türkiye Geneli Sıralama"}
+              {seciliIlceRow ? `${seciliIlceRow.ilce.ad} Sıralaması` : seciliIl ? `${seciliIl.ad} Sıralaması` : "Türkiye Geneli Sıralama"}
             </CardTitle>
-            <p className="text-xs text-muted-foreground">{secimKisa(secim)}</p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground">{secimKisa(secim)}</p>
+              {seciliIlceId && (
+                <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => setSeciliIlceId(null)}>
+                  <ArrowLeft className="w-3 h-3 mr-1" /> İl
+                </Button>
+              )}
+            </div>
           </CardHeader>
           <CardContent className="space-y-2 max-h-[520px] overflow-y-auto">
-            {(seciliIl ? seciliIlAgg?.ranking : genel.ranking)?.length ? (
-              (seciliIl ? seciliIlAgg!.ranking : genel.ranking).map((r, idx) => (
+            {(() => {
+              const activeRanking = seciliIlceAgg ? seciliIlceAgg.ranking
+                : seciliIl ? seciliIlAgg?.ranking
+                : genel.ranking;
+              return activeRanking?.length ? (
+                activeRanking.map((r, idx) => (
                 <div key={r.parti.id} className="space-y-1">
                   <div className="flex items-center gap-2 text-sm">
                     <span className="w-5 text-xs font-semibold text-muted-foreground">{idx + 1}</span>
@@ -520,11 +571,20 @@ const DetayliGorunum = () => {
                     <div className="h-full rounded-full transition-all" style={{ width: `${r.oran}%`, backgroundColor: r.parti.renk || "#888" }} />
                   </div>
                 </div>
-              ))
-            ) : (
-              <p className="text-sm text-muted-foreground py-8 text-center">Henüz oy verisi yok.</p>
-            )}
-            {seciliIl && seciliIlAgg && (
+                ))
+              ) : (
+                <p className="text-sm text-muted-foreground py-8 text-center">Henüz oy verisi yok.</p>
+              );
+            })()}
+            {seciliIlceAgg ? (
+              <div className="border-t pt-3 mt-3 text-xs text-muted-foreground space-y-1">
+                <p>Sandık: <strong className="text-foreground">{seciliIlceAgg.giriliSandikSayisi}/{seciliIlceAgg.toplamSandik}</strong></p>
+                <p>Toplam seçmen: <strong className="text-foreground">{seciliIlceAgg.tSecmen.toLocaleString("tr")}</strong></p>
+                <p>Kullanılan: <strong className="text-foreground">{seciliIlceAgg.kullanilan.toLocaleString("tr")}</strong></p>
+                <p>Geçerli oy: <strong className="text-foreground">{seciliIlceAgg.toplamGecerli.toLocaleString("tr")}</strong></p>
+                <p>Geçersiz: <strong className="text-foreground">{seciliIlceAgg.gecersiz.toLocaleString("tr")}</strong></p>
+              </div>
+            ) : seciliIl && seciliIlAgg && (
               <div className="border-t pt-3 mt-3 text-xs text-muted-foreground space-y-1">
                 <p>Sandık: <strong className="text-foreground">{seciliIlAgg.giriliSandikSayisi}/{seciliIlAgg.toplamSandik}</strong></p>
                 <p>Geçerli oy: <strong className="text-foreground">{seciliIlAgg.toplamGecerli.toLocaleString("tr")}</strong></p>
