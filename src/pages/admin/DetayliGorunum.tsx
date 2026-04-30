@@ -5,7 +5,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, MapPin, Vote, Users, CheckCircle2, AlertTriangle, Activity, Trophy } from "lucide-react";
-import { geoMercator, geoPath } from "d3-geo";
+import { geoMercator, geoIdentity, geoPath } from "d3-geo";
 import { SECIM_TURLERI, SecimTuru, secimKisa } from "@/lib/secim";
 
 interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; }
@@ -166,36 +166,54 @@ const DetayliGorunum = () => {
   const katilim = genel.tSecmen > 0 ? (genel.kullanilan / genel.tSecmen) * 100 : 0;
   const sandikIlerleme = genel.toplamSandik > 0 ? (genel.giriliSandikSayisi / genel.toplamSandik) * 100 : 0;
 
-  // ----- harita path'leri (dinamik viewBox ile orantı korunur) -----
+  // ----- harita path'leri (dinamik viewBox + uygun projeksiyon) -----
   const W = 800;
-  const PAD = 8;
-  const buildPaths = (g: any, baseHeight: number) => {
-    if (!g) return { paths: [] as any[], viewBox: `0 0 ${W} ${baseHeight}`, height: baseHeight };
-    // Önce sahte projeksiyonla geojson bounds'unu ölç, oran-koruyan viewBox üret
-    const proj = geoMercator().fitExtent([[PAD, PAD], [W - PAD, baseHeight - PAD]], g);
-    const pathGen = geoPath(proj);
+  const PAD = 12;
+  const buildPaths = (
+    g: any,
+    baseHeight: number,
+    mode: "mercator" | "identity",
+  ) => {
+    if (!g || !g.features?.length) {
+      return { paths: [] as any[], viewBox: `0 0 ${W} ${baseHeight}`, height: baseHeight };
+    }
+    // 1) Geçici projeksiyonla gerçek bounds (genişlik/yükseklik) ölç → en-boy oranı koru
+    //    identity modunda Y reflect (GeoJSON Y'si negatif/ters)
+    const probe =
+      mode === "mercator"
+        ? geoMercator().fitExtent([[0, 0], [W, baseHeight]], g)
+        : (geoIdentity() as any).reflectY(true).fitExtent([[0, 0], [W, baseHeight]], g);
+    const probePath = geoPath(probe);
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     g.features.forEach((f: any) => {
-      const b = pathGen.bounds(f);
+      const b = probePath.bounds(f);
+      if (!isFinite(b[0][0])) return;
       if (b[0][0] < minX) minX = b[0][0];
       if (b[0][1] < minY) minY = b[0][1];
       if (b[1][0] > maxX) maxX = b[1][0];
       if (b[1][1] > maxY) maxY = b[1][1];
     });
-    const w = Math.max(1, maxX - minX + PAD * 2);
-    const h = Math.max(1, maxY - minY + PAD * 2);
-    const vb = `${minX - PAD} ${minY - PAD} ${w} ${h}`;
+    const bw = Math.max(1, maxX - minX);
+    const bh = Math.max(1, maxY - minY);
+    // 2) Gerçek oranı koruyan hedef kutu kur (genişlik W sabit, yükseklik orana göre)
+    const targetH = Math.round((W - PAD * 2) * (bh / bw)) + PAD * 2;
+    const proj =
+      mode === "mercator"
+        ? geoMercator().fitExtent([[PAD, PAD], [W - PAD, targetH - PAD]], g)
+        : (geoIdentity() as any).reflectY(true).fitExtent([[PAD, PAD], [W - PAD, targetH - PAD]], g);
+    const pathGen = geoPath(proj);
     const paths = g.features.map((f: any, idx: number) => ({
-      feature: f, idx,
+      feature: f,
+      idx,
       d: pathGen(f) || "",
       name: f.properties?.name as string,
       centroid: pathGen.centroid(f),
     }));
-    return { paths, viewBox: vb, height: h };
+    return { paths, viewBox: `0 0 ${W} ${targetH}`, height: targetH };
   };
 
   const ilMap = useMemo(() => {
-    const r = buildPaths(geo, 380);
+    const r = buildPaths(geo, 380, "mercator");
     const paths = r.paths.map((p) => {
       const key = matchKey(p.name ?? "");
       return { ...p, key, il: ilByKey[key] };
@@ -255,7 +273,9 @@ const DetayliGorunum = () => {
   }, [ilceler, seciliIlId]);
 
   const ilceMap = useMemo(() => {
-    const r = buildPaths(ilceGeo, 460);
+    // İlçe geojson dosyaları lon/lat değil, pre-projected SVG koordinatları içeriyor
+    // → identity projeksiyon + Y reflect ile ham koordinatları kullan, oranı bounds'tan koru
+    const r = buildPaths(ilceGeo, 460, "identity");
     const paths = r.paths.map((p) => {
       const key = matchKey(p.name ?? "");
       const ilce = ilceByKey[key];
