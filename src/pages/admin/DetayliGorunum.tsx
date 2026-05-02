@@ -373,7 +373,10 @@ const DetayliGorunum = ({ viewMode = "yerel" }: { viewMode?: AppMode }) => {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Detaylı Görünüm</h1>
-          <p className="text-sm text-muted-foreground">Türkiye geneli canlı sonuç haritası</p>
+          <p className="text-sm text-muted-foreground">
+            Türkiye geneli canlı sonuç haritası
+            {isIlAdmin && <span className="ml-2 text-xs">· Yetkili olduğunuz iller: <strong>{iller.filter((i) => allowedIlIds.has(i.id)).map((i) => i.ad).join(", ") || "—"}</strong></span>}
+          </p>
         </div>
         <Tabs value={secim} onValueChange={(v) => setSecim(v as SecimTuru)}>
           <TabsList>
