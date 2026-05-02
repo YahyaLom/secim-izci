@@ -12,7 +12,9 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { SECIM_TURLERI, SecimTuru, secimLabel, secimKisa, partilerForSandik, KapsamRow } from "@/lib/secim";
+import { SECIM_TURLERI, SecimTuru, secimLabel, secimKisa, partilerForSandik, KapsamRow, turleriForMode } from "@/lib/secim";
+import { useAppMode } from "@/hooks/useAppMode";
+import { loadAdayDataset, votablesForSandik, fetchOylarMap, upsertOy, VotableItem } from "@/lib/secimVeri";
 
 interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; logo_url?: string | null; }
 interface Il { id: string; ad: string; }
@@ -23,6 +25,8 @@ interface Sonuc { id: string; sandik_id: string; kullanilan_oy: number; gecersiz
 
 const SandikListesi = () => {
   const navigate = useNavigate();
+  const { mode } = useAppMode();
+  const turler = useMemo(() => turleriForMode(mode), [mode]);
   const [iller, setIller] = useState<Il[]>([]);
   const [ilceler, setIlceler] = useState<Ilce[]>([]);
   const [okullar, setOkullar] = useState<Okul[]>([]);
@@ -30,7 +34,8 @@ const SandikListesi = () => {
   const [sonuclar, setSonuclar] = useState<Sonuc[]>([]);
   const [profiles, setProfiles] = useState<Record<string, { username: string; full_name: string | null }>>({});
   const [search, setSearch] = useState("");
-  const [secim, setSecim] = useState<SecimTuru>("il_belediye");
+  const [secim, setSecim] = useState<SecimTuru>(turler[0]);
+  useEffect(() => { setSecim(turler[0]); }, [turler]);
   const [busy, setBusy] = useState<null | "reset" | "delete">(null);
 
   const reload = async () => {
@@ -170,8 +175,8 @@ const SandikListesi = () => {
         </div>
       </div>
       <Tabs value={secim} onValueChange={(v) => setSecim(v as SecimTuru)}>
-        <TabsList className="grid w-full grid-cols-3 h-auto">
-          {SECIM_TURLERI.map((t) => (
+        <TabsList className="grid w-full h-auto" style={{ gridTemplateColumns: `repeat(${turler.length}, minmax(0, 1fr))` }}>
+          {SECIM_TURLERI.filter((t) => turler.includes(t.value)).map((t) => (
             <TabsTrigger key={t.value} value={t.value} className="text-xs sm:text-sm py-2">{t.kisa}</TabsTrigger>
           ))}
         </TabsList>
