@@ -264,6 +264,7 @@ const Ozet = ({ viewMode }: { viewMode: AppMode }) => {
 
 const SandikListesi = ({ viewMode }: { viewMode: AppMode }) => {
   const ds = useDataset();
+  const { ilIds: allowedIlIds, isIlAdmin } = useIlAdminIller();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const turler = useMemo(() => turleriForMode(viewMode), [viewMode]);
@@ -284,11 +285,12 @@ const SandikListesi = ({ viewMode }: { viewMode: AppMode }) => {
       const o = okulMap[s.okul_id];
       const i = o ? ilceMap[o.ilce_id] : undefined;
       const il = i ? ilMap[i.il_id] : undefined;
+      if (isIlAdmin && (!il || !allowedIlIds.has(il.id))) return false;
       const text = `${s.sandik_no} ${o?.ad ?? ""} ${i?.ad ?? ""} ${il?.ad ?? ""}`.toLocaleLowerCase("tr");
       return q ? text.includes(q) : true;
     });
     return list.slice(0, 200);
-  }, [ds.sandiklar, okulMap, ilceMap, ilMap, search]);
+  }, [ds.sandiklar, okulMap, ilceMap, ilMap, search, isIlAdmin, allowedIlIds]);
 
   return (
     <div className="space-y-4">
