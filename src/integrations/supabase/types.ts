@@ -14,6 +14,136 @@ export type Database = {
   }
   public: {
     Tables: {
+      aday_oylari: {
+        Row: {
+          aday_id: string
+          created_at: string
+          id: string
+          oy_sayisi: number
+          sandik_id: string
+          secim_turu: Database["public"]["Enums"]["secim_turu"]
+        }
+        Insert: {
+          aday_id: string
+          created_at?: string
+          id?: string
+          oy_sayisi?: number
+          sandik_id: string
+          secim_turu?: Database["public"]["Enums"]["secim_turu"]
+        }
+        Update: {
+          aday_id?: string
+          created_at?: string
+          id?: string
+          oy_sayisi?: number
+          sandik_id?: string
+          secim_turu?: Database["public"]["Enums"]["secim_turu"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "aday_oylari_aday_id_fkey"
+            columns: ["aday_id"]
+            isOneToOne: false
+            referencedRelation: "adaylar"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      aday_partileri: {
+        Row: {
+          aday_id: string
+          created_at: string
+          id: string
+          parti_id: string
+        }
+        Insert: {
+          aday_id: string
+          created_at?: string
+          id?: string
+          parti_id: string
+        }
+        Update: {
+          aday_id?: string
+          created_at?: string
+          id?: string
+          parti_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "aday_partileri_aday_id_fkey"
+            columns: ["aday_id"]
+            isOneToOne: false
+            referencedRelation: "adaylar"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "aday_partileri_parti_id_fkey"
+            columns: ["parti_id"]
+            isOneToOne: false
+            referencedRelation: "partiler"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      adaylar: {
+        Row: {
+          ad: string
+          bagimsiz: boolean
+          created_at: string
+          foto_url: string | null
+          id: string
+          ittifak_id: string | null
+          secim_turu: Database["public"]["Enums"]["secim_turu"]
+          sira: number | null
+        }
+        Insert: {
+          ad: string
+          bagimsiz?: boolean
+          created_at?: string
+          foto_url?: string | null
+          id?: string
+          ittifak_id?: string | null
+          secim_turu?: Database["public"]["Enums"]["secim_turu"]
+          sira?: number | null
+        }
+        Update: {
+          ad?: string
+          bagimsiz?: boolean
+          created_at?: string
+          foto_url?: string | null
+          id?: string
+          ittifak_id?: string | null
+          secim_turu?: Database["public"]["Enums"]["secim_turu"]
+          sira?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "adaylar_ittifak_id_fkey"
+            columns: ["ittifak_id"]
+            isOneToOne: false
+            referencedRelation: "ittifaklar"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      app_settings: {
+        Row: {
+          active_mode: Database["public"]["Enums"]["app_mode"]
+          id: boolean
+          updated_at: string
+        }
+        Insert: {
+          active_mode?: Database["public"]["Enums"]["app_mode"]
+          id?: boolean
+          updated_at?: string
+        }
+        Update: {
+          active_mode?: Database["public"]["Enums"]["app_mode"]
+          id?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
       ilceler: {
         Row: {
           ad: string
@@ -61,6 +191,30 @@ export type Database = {
           created_at?: string
           id?: string
           plaka?: number | null
+        }
+        Relationships: []
+      }
+      ittifaklar: {
+        Row: {
+          ad: string
+          created_at: string
+          id: string
+          kisaltma: string | null
+          renk: string | null
+        }
+        Insert: {
+          ad: string
+          created_at?: string
+          id?: string
+          kisaltma?: string | null
+          renk?: string | null
+        }
+        Update: {
+          ad?: string
+          created_at?: string
+          id?: string
+          kisaltma?: string | null
+          renk?: string | null
         }
         Relationships: []
       }
@@ -411,8 +565,13 @@ export type Database = {
       }
     }
     Enums: {
+      app_mode: "yerel" | "genel"
       app_role: "superadmin" | "admin" | "musahit" | "musahit_yonetici"
-      secim_turu: "il_belediye" | "ilce_belediye" | "meclis"
+      secim_turu:
+        | "il_belediye"
+        | "ilce_belediye"
+        | "meclis"
+        | "cumhurbaskanligi"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -540,8 +699,14 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      app_mode: ["yerel", "genel"],
       app_role: ["superadmin", "admin", "musahit", "musahit_yonetici"],
-      secim_turu: ["il_belediye", "ilce_belediye", "meclis"],
+      secim_turu: [
+        "il_belediye",
+        "ilce_belediye",
+        "meclis",
+        "cumhurbaskanligi",
+      ],
     },
   },
 } as const
