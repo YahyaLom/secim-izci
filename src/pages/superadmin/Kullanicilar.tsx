@@ -651,6 +651,43 @@ const OkulAssignDialog = ({ uid, current, okullar, onSave }: {
   );
 };
 
+// ============= İl Atama Dialog (İl Admini) =============
+const IlAssignDialog = ({ uid, current, iller, onSave }: {
+  uid: string; current: string[]; iller: IlRow[]; onSave: (ids: string[]) => void;
+}) => {
+  const [open, setOpen] = useState(false);
+  const [ids, setIds] = useState<string[]>(current);
+  const [search, setSearch] = useState("");
+  useEffect(() => { if (open) setIds(current); }, [open, current]);
+  const filtered = useMemo(() => {
+    if (!search) return iller;
+    const q = search.toLocaleLowerCase("tr");
+    return iller.filter((i) => i.ad.toLocaleLowerCase("tr").includes(q));
+  }, [iller, search]);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild><Button size="sm" variant="outline"><MapPin className="w-3 h-3 mr-1" /> İl Ata</Button></DialogTrigger>
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>Atanmış İller</DialogTitle></DialogHeader>
+        <Input placeholder="İl ara..." value={search} onChange={(e) => setSearch(e.target.value)} />
+        <div className="border rounded max-h-72 overflow-y-auto divide-y">
+          {filtered.map((i) => {
+            const checked = ids.includes(i.id);
+            return (
+              <label key={i.id} className="flex items-center gap-2 p-2 text-sm cursor-pointer hover:bg-muted">
+                <Checkbox checked={checked} onCheckedChange={(v) => setIds(v ? [...ids, i.id] : ids.filter((x) => x !== i.id))} />
+                <span className="flex-1 truncate">{i.ad}</span>
+              </label>
+            );
+          })}
+        </div>
+        <p className="text-xs text-muted-foreground">{ids.length} il seçili.</p>
+        <DialogFooter><Button onClick={() => { onSave(ids); setOpen(false); }}>Kaydet</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
 // ============= Sandık Atamaları Listesi (Müşahit) =============
 const SandikAtamalarView = ({ sandiklar, musahitSandik, profiles, onUnassign }: {
   sandiklar: SandikFlat[]; musahitSandik: Record<string, string[]>; profiles: Profile[];
