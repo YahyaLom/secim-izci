@@ -216,7 +216,7 @@ const SandikDuzenle = () => {
   const [step, setStep] = useState<SecimTuru>("il_belediye");
   type FormState = { sonucId: string | null; kullanilan_oy: number; gecersiz_oy: number; oylar: Record<string, number> };
   const empty = (): FormState => ({ sonucId: null, kullanilan_oy: 0, gecersiz_oy: 0, oylar: {} });
-  const [forms, setForms] = useState<Record<SecimTuru, FormState>>({ il_belediye: empty(), ilce_belediye: empty(), meclis: empty() });
+  const [forms, setForms] = useState<Partial<Record<SecimTuru, FormState>>>({ il_belediye: empty(), ilce_belediye: empty(), meclis: empty() });
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -237,7 +237,7 @@ const SandikDuzenle = () => {
       ]);
       setPartiler((pa ?? []) as any);
       setKapsam((kp ?? []) as any);
-      const next: Record<SecimTuru, FormState> = { il_belediye: empty(), ilce_belediye: empty(), meclis: empty() };
+      const next: Partial<Record<SecimTuru, FormState>> = { il_belediye: empty(), ilce_belediye: empty(), meclis: empty() };
       for (const t of SECIM_TURLERI) {
         const oy: Record<string, number> = {};
         (pa ?? []).forEach((p: any) => { oy[p.id] = 0; });

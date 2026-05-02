@@ -28,7 +28,7 @@ const MusahitPanel = () => {
   // form per seçim türü
   type FormState = { sonucId: string | null; kullanilan_oy: number; gecersiz_oy: number; oylar: Record<string, number>; readonly: boolean };
   const emptyForm = (): FormState => ({ sonucId: null, kullanilan_oy: 0, gecersiz_oy: 0, oylar: {}, readonly: false });
-  const [forms, setForms] = useState<Record<SecimTuru, FormState>>({
+  const [forms, setForms] = useState<Partial<Record<SecimTuru, FormState>>>({
     il_belediye: emptyForm(), ilce_belediye: emptyForm(), meclis: emptyForm(),
   });
   const [toplamSecmen, setToplamSecmen] = useState(0); // sandık ortak alanı
@@ -77,7 +77,7 @@ const MusahitPanel = () => {
   const loadAll = async () => {
     if (!selSandik || !user) return;
     setToplamSecmen(selSandik.toplam_secmen);
-    const next: Record<SecimTuru, FormState> = { il_belediye: emptyForm(), ilce_belediye: emptyForm(), meclis: emptyForm() };
+    const next: Partial<Record<SecimTuru, FormState>> = { il_belediye: emptyForm(), ilce_belediye: emptyForm(), meclis: emptyForm() };
     const [{ data: sons }, { data: ovs }] = await Promise.all([
       supabase.from("sandik_sonuclari").select("*").eq("sandik_id", selSandik.id),
       supabase.from("parti_oylari").select("*").eq("sandik_id", selSandik.id),

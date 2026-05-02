@@ -126,7 +126,7 @@ const SandikDuzenle = ({ sandiklar, partiler, kapsam, reload, currentUserId }: {
   const [step, setStep] = useState<SecimTuru>("il_belediye");
   type FormState = { sonucId: string | null; kullanilan_oy: number; gecersiz_oy: number; oylar: Record<string, number> };
   const empty = (): FormState => ({ sonucId: null, kullanilan_oy: 0, gecersiz_oy: 0, oylar: {} });
-  const [forms, setForms] = useState<Record<SecimTuru, FormState>>({ il_belediye: empty(), ilce_belediye: empty(), meclis: empty() });
+  const [forms, setForms] = useState<Partial<Record<SecimTuru, FormState>>>({ il_belediye: empty(), ilce_belediye: empty(), meclis: empty() });
   const [toplamSecmen, setToplamSecmen] = useState(0);
   const [busy, setBusy] = useState(false);
 
@@ -138,7 +138,7 @@ const SandikDuzenle = ({ sandiklar, partiler, kapsam, reload, currentUserId }: {
         supabase.from("sandik_sonuclari").select("*").eq("sandik_id", sandik.id),
         supabase.from("parti_oylari").select("*").eq("sandik_id", sandik.id),
       ]);
-      const next: Record<SecimTuru, FormState> = { il_belediye: empty(), ilce_belediye: empty(), meclis: empty() };
+      const next: Partial<Record<SecimTuru, FormState>> = { il_belediye: empty(), ilce_belediye: empty(), meclis: empty() };
       for (const t of SECIM_TURLERI) {
         const oy: Record<string, number> = {};
         partiler.forEach((p) => { oy[p.id] = 0; });

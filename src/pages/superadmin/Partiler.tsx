@@ -200,8 +200,8 @@ const KapsamDialog = ({ parti, rows, iller, ilceler, onClose }: {
   const [busy, setBusy] = useState(false);
   // local state per tur: { allTurkey: bool, ilIds: Set, ilceIds: Set }
   type TurState = { allTurkey: boolean; ilIds: Set<string>; ilceIds: Set<string> };
-  const buildInit = (): Record<SecimTuru, TurState> => {
-    const r: Record<SecimTuru, TurState> = {
+  const buildInit = (): Partial<Record<SecimTuru, TurState>> => {
+    const r: Partial<Record<SecimTuru, TurState>> = {
       il_belediye: { allTurkey: false, ilIds: new Set(), ilceIds: new Set() },
       ilce_belediye: { allTurkey: false, ilIds: new Set(), ilceIds: new Set() },
       meclis: { allTurkey: false, ilIds: new Set(), ilceIds: new Set() },
@@ -214,7 +214,7 @@ const KapsamDialog = ({ parti, rows, iller, ilceler, onClose }: {
     }
     return r;
   };
-  const [state, setState] = useState<Record<SecimTuru, TurState>>(buildInit);
+  const [state, setState] = useState<Partial<Record<SecimTuru, TurState>>>(buildInit);
   const cur = state[tab];
 
   const setCur = (patch: Partial<TurState>) => setState((prev) => ({ ...prev, [tab]: { ...prev[tab], ...patch } }));

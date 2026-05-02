@@ -1,12 +1,22 @@
 import type { Database } from "@/integrations/supabase/types";
 
-export type SecimTuru = "il_belediye" | "ilce_belediye" | "meclis";
+export type SecimTuru = "il_belediye" | "ilce_belediye" | "meclis" | "cumhurbaskanligi";
+export type AppMode = "yerel" | "genel";
 
 export const SECIM_TURLERI: { value: SecimTuru; label: string; kisa: string }[] = [
   { value: "il_belediye", label: "İl Belediye Başkanlığı", kisa: "İl Belediye" },
   { value: "ilce_belediye", label: "İlçe Belediye Başkanlığı", kisa: "İlçe Belediye" },
   { value: "meclis", label: "Belediye Meclis Üyeliği", kisa: "Meclis" },
+  { value: "cumhurbaskanligi", label: "Cumhurbaşkanlığı", kisa: "Cumhurbaşkanlığı" },
 ];
+
+export const YEREL_TURLERI: SecimTuru[] = ["il_belediye", "ilce_belediye", "meclis"];
+export const GENEL_TURLERI: SecimTuru[] = ["cumhurbaskanligi"];
+
+export const turleriForMode = (mode: AppMode): SecimTuru[] =>
+  mode === "genel" ? GENEL_TURLERI : YEREL_TURLERI;
+
+export const modeLabel = (m: AppMode) => (m === "genel" ? "Genel Seçim" : "Yerel Seçim");
 
 export const secimLabel = (t: SecimTuru) => SECIM_TURLERI.find((x) => x.value === t)?.label ?? t;
 export const secimKisa = (t: SecimTuru) => SECIM_TURLERI.find((x) => x.value === t)?.kisa ?? t;
