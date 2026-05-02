@@ -232,8 +232,9 @@ const KapsamDialog = ({ parti, rows, iller, ilceler, onClose }: {
     // strategy: delete all rows for parti, re-insert from state
     await supabase.from("parti_secim_kapsam").delete().eq("parti_id", parti.id);
     const inserts: any[] = [];
-    for (const t of SECIM_TURLERI) {
+    for (const t of PARTI_TURLERI) {
       const s = state[t.value];
+      if (!s) continue;
       if (s.allTurkey) {
         inserts.push({ parti_id: parti.id, secim_turu: t.value, il_id: null, ilce_id: null });
       } else {
