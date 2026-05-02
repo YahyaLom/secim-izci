@@ -450,16 +450,17 @@ const DetayliGorunum = ({ viewMode = "yerel" }: { viewMode?: AppMode }) => {
                     const sonuc = p.il ? ilSonucMap[p.il.id] : null;
                     const fill = sonuc?.veri && sonuc.winner ? sonuc.winner.renk || "hsl(var(--primary))" : "url(#noData)";
                     const isHover = hoverIlId && p.il?.id === hoverIlId;
+                    const clickable = !isIlAdmin || (p.il && allowedIlIds.has(p.il.id));
                     return (
                       <path key={idx} d={p.d}
                         fill={fill}
                         stroke={isHover ? "hsl(var(--foreground))" : "hsl(var(--background))"}
                         strokeWidth={isHover ? 1.5 : 0.6}
                         opacity={sonuc?.veri ? (0.55 + Math.min(0.45, (sonuc.oran / 100) * 0.9)) : 1}
-                        className="cursor-pointer transition-opacity"
+                        className={clickable ? "cursor-pointer transition-opacity" : "cursor-not-allowed transition-opacity"}
                         onMouseEnter={() => p.il && setHoverIlId(p.il.id)}
                         onMouseLeave={() => setHoverIlId(null)}
-                        onClick={() => p.il && setSeciliIlId(p.il.id)}
+                        onClick={() => { if (clickable && p.il) setSeciliIlId(p.il.id); }}
                       />
                     );
                   })}
