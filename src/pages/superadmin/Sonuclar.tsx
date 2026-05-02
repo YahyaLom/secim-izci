@@ -277,7 +277,8 @@ const SandikDuzenle = () => {
   const aktifVotables = useMemo<VotableItem[]>(() => {
     if (step === "cumhurbaskanligi") {
       return votablesForSandik("cumhurbaskanligi", {
-        partiler, kapsam,
+        partiler: partiler.map((p) => ({ ...p, logo_url: p.logo_url ?? null })),
+        kapsam,
         adaylar: adayDs.adaylar, ittifaklar: adayDs.ittifaklar, adayPartileri: adayDs.adayPartileri,
         il_id: il?.id ?? null, ilce_id: ilce?.id ?? null,
       });
