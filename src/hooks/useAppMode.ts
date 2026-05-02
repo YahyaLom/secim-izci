@@ -59,9 +59,9 @@ export const useAppMode = () => {
   }, []);
 
   const updateEnabled = useCallback(async (which: AppMode, enabled: boolean) => {
-    const patch: Record<string, any> = { updated_at: new Date().toISOString() };
-    if (which === "yerel") patch.yerel_enabled = enabled;
-    else patch.genel_enabled = enabled;
+    const patch = which === "yerel"
+      ? { yerel_enabled: enabled, updated_at: new Date().toISOString() }
+      : { genel_enabled: enabled, updated_at: new Date().toISOString() };
     const { error } = await supabase.from("app_settings").update(patch).eq("id", true);
     if (!error) {
       if (which === "yerel") setYerelEnabled(enabled);
