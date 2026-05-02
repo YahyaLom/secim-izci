@@ -22,6 +22,7 @@ const RoleHome = () => {
   if (loading) return null;
   if (role === "superadmin") return <Navigate to="/superadmin" replace />;
   if (role === "admin") return <Navigate to="/admin" replace />;
+  if (role === "il_admin") return <Navigate to="/admin" replace />;
   if (role === "musahit") return <Navigate to="/musahit" replace />;
   if (role === "musahit_yonetici") return <Navigate to="/yonetici" replace />;
   return <Navigate to="/giris" replace />;
@@ -48,7 +49,7 @@ const App = () => (
                 <ProtectedRoute roles={["superadmin"]}><SuperadminPanel /></ProtectedRoute>
               } />
               <Route path="/admin/*" element={
-                <ProtectedRoute roles={["admin", "superadmin"]}><AdminDashboard /></ProtectedRoute>
+                <ProtectedRoute roles={["admin", "il_admin", "superadmin"]}><AdminDashboard /></ProtectedRoute>
               } />
               <Route path="/musahit" element={
                 <ProtectedRoute roles={["musahit"]}><MusahitPanel /></ProtectedRoute>

@@ -30,20 +30,24 @@ Deno.serve(async (req) => {
     if (roleRow?.role !== "superadmin") throw new Error("Sadece Superadmin");
 
     const body = await req.json();
-    const { username, password, full_name, role, sandik_ids, okul_ids } = body as {
+    const { username, password, full_name, role, sandik_ids, okul_ids, il_ids } = body as {
       username: string; password: string; full_name?: string;
-      role: "admin" | "musahit" | "musahit_yonetici";
+      role: "admin" | "il_admin" | "musahit" | "musahit_yonetici";
       sandik_ids?: string[];
       okul_ids?: string[];
+      il_ids?: string[];
     };
 
     if (!username || !password || !role) throw new Error("Eksik alan");
-    if (!["admin", "musahit", "musahit_yonetici"].includes(role)) throw new Error("Geçersiz rol");
+    if (!["admin", "il_admin", "musahit", "musahit_yonetici"].includes(role)) throw new Error("Geçersiz rol");
     if (role === "musahit" && (!sandik_ids || sandik_ids.length === 0)) {
       throw new Error("Müşahit için en az bir sandık seçilmeli");
     }
     if (role === "musahit_yonetici" && (!okul_ids || okul_ids.length === 0)) {
       throw new Error("Müşahit yöneticisi için en az bir okul seçilmeli");
+    }
+    if (role === "il_admin" && (!il_ids || il_ids.length === 0)) {
+      throw new Error("İl admini için en az bir il seçilmeli");
     }
 
     const email = `${username.toLowerCase().trim()}@app.local`;
@@ -93,6 +97,17 @@ Deno.serve(async (req) => {
     if (role === "musahit_yonetici" && okul_ids && okul_ids.length > 0) {
       const rows = okul_ids.map((oid) => ({ user_id: uid, okul_id: oid }));
       const { error: aErr } = await admin.from("musahit_yonetici_okul").insert(rows);
+      if (aErr) {
+        await admin.from("user_roles").delete().eq("user_id", uid);
+        await admin.from("profiles").delete().eq("user_id", uid);
+        await admin.auth.admin.deleteUser(uid);
+        throw aErr;
+      }
+    }
+
+    if (role === "il_admin" && il_ids && il_ids.length > 0) {
+      const rows = il_ids.map((iid) => ({ user_id: uid, il_id: iid }));
+      const { error: aErr } = await admin.from("il_admin_iller").insert(rows);
       if (aErr) {
         await admin.from("user_roles").delete().eq("user_id", uid);
         await admin.from("profiles").delete().eq("user_id", uid);

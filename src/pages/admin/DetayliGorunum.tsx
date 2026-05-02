@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, MapPin, Vote, Users, CheckCircle2, AlertTriangle, Activity, Trophy } from "lucide-react";
 import { geoMercator, geoIdentity, geoPath } from "d3-geo";
 import { SECIM_TURLERI, SecimTuru, secimKisa, turleriForMode, AppMode } from "@/lib/secim";
+import { useIlAdminIller } from "@/hooks/useIlAdminIller";
 
 interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; }
 interface Aday { id: string; ad: string; foto_url: string | null; ittifak_id: string | null; bagimsiz: boolean; sira: number | null; secim_turu: string; kisaltma?: string | null; renk?: string | null; }
@@ -42,6 +43,7 @@ const matchKey = (s: string) => {
 };
 
 const DetayliGorunum = ({ viewMode = "yerel" }: { viewMode?: AppMode }) => {
+  const { ilIds: allowedIlIds, isIlAdmin } = useIlAdminIller();
   const [iller, setIller] = useState<Il[]>([]);
   const [ilceler, setIlceler] = useState<Ilce[]>([]);
   const [okullar, setOkullar] = useState<Okul[]>([]);
@@ -263,6 +265,11 @@ const DetayliGorunum = ({ viewMode = "yerel" }: { viewMode?: AppMode }) => {
 
   const seciliIl = useMemo(() => iller.find((i) => i.id === seciliIlId) ?? null, [iller, seciliIlId]);
 
+  // İl admini güvenliği: izinli olmayan bir il seçildiyse temizle
+  useEffect(() => {
+    if (isIlAdmin && seciliIlId && !allowedIlIds.has(seciliIlId)) setSeciliIlId(null);
+  }, [isIlAdmin, seciliIlId, allowedIlIds]);
+
   // Seçilen il için ilçe geojson yükle
   useEffect(() => {
     if (!seciliIl) { setIlceGeo(null); return; }
@@ -366,7 +373,10 @@ const DetayliGorunum = ({ viewMode = "yerel" }: { viewMode?: AppMode }) => {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Detaylı Görünüm</h1>
-          <p className="text-sm text-muted-foreground">Türkiye geneli canlı sonuç haritası</p>
+          <p className="text-sm text-muted-foreground">
+            Türkiye geneli canlı sonuç haritası
+            {isIlAdmin && <span className="ml-2 text-xs">· Yetkili olduğunuz iller: <strong>{iller.filter((i) => allowedIlIds.has(i.id)).map((i) => i.ad).join(", ") || "—"}</strong></span>}
+          </p>
         </div>
         <Tabs value={secim} onValueChange={(v) => setSecim(v as SecimTuru)}>
           <TabsList>
@@ -448,16 +458,17 @@ const DetayliGorunum = ({ viewMode = "yerel" }: { viewMode?: AppMode }) => {
                     const sonuc = p.il ? ilSonucMap[p.il.id] : null;
                     const fill = sonuc?.veri && sonuc.winner ? sonuc.winner.renk || "hsl(var(--primary))" : "url(#noData)";
                     const isHover = hoverIlId && p.il?.id === hoverIlId;
+                    const clickable = !isIlAdmin || (p.il && allowedIlIds.has(p.il.id));
                     return (
                       <path key={idx} d={p.d}
                         fill={fill}
                         stroke={isHover ? "hsl(var(--foreground))" : "hsl(var(--background))"}
                         strokeWidth={isHover ? 1.5 : 0.6}
                         opacity={sonuc?.veri ? (0.55 + Math.min(0.45, (sonuc.oran / 100) * 0.9)) : 1}
-                        className="cursor-pointer transition-opacity"
+                        className={clickable ? "cursor-pointer transition-opacity" : "cursor-not-allowed transition-opacity"}
                         onMouseEnter={() => p.il && setHoverIlId(p.il.id)}
                         onMouseLeave={() => setHoverIlId(null)}
-                        onClick={() => p.il && setSeciliIlId(p.il.id)}
+                        onClick={() => { if (clickable && p.il) setSeciliIlId(p.il.id); }}
                       />
                     );
                   })}

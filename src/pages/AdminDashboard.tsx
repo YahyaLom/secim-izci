@@ -12,6 +12,7 @@ import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, BarChart, Bar, XAxis
 import { Users, Vote as VoteIcon, AlertTriangle, CheckCircle2, ArrowLeft } from "lucide-react";
 import { SECIM_TURLERI, SecimTuru, secimKisa, turleriForMode, modeLabel, AppMode } from "@/lib/secim";
 import { useAppMode } from "@/hooks/useAppMode";
+import { useIlAdminIller } from "@/hooks/useIlAdminIller";
 import DetayliGorunum from "@/pages/admin/DetayliGorunum";
 
 interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; logo_url?: string | null; }
@@ -67,6 +68,7 @@ const useDataset = () => {
 
 const Ozet = ({ viewMode }: { viewMode: AppMode }) => {
   const ds = useDataset();
+  const { ilIds: allowedIlIds, isIlAdmin } = useIlAdminIller();
   const turler = useMemo(() => turleriForMode(viewMode), [viewMode]);
   const [secim, setSecim] = useState<SecimTuru>(turler[0]);
   useEffect(() => { setSecim(turler[0]); }, [turler]);
@@ -74,6 +76,11 @@ const Ozet = ({ viewMode }: { viewMode: AppMode }) => {
   const [filIlce, setFilIlce] = useState("all");
   const [filOkul, setFilOkul] = useState("all");
 
+  // İl admini için: dropdown'da sadece atanmış iller görünür.
+  const allowedIller = useMemo(
+    () => isIlAdmin ? ds.iller.filter((i) => allowedIlIds.has(i.id)) : ds.iller,
+    [ds.iller, isIlAdmin, allowedIlIds],
+  );
   const ilceFiltered = useMemo(() => filIl === "all" ? ds.ilceler : ds.ilceler.filter((i) => i.il_id === filIl), [ds.ilceler, filIl]);
   const okulFiltered = useMemo(() => {
     if (filIlce !== "all") return ds.okullar.filter((o) => o.ilce_id === filIlce);
@@ -154,7 +161,7 @@ const Ozet = ({ viewMode }: { viewMode: AppMode }) => {
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent className="max-h-72">
                 <SelectItem value="all">Türkiye Geneli</SelectItem>
-                {ds.iller.map((i) => <SelectItem key={i.id} value={i.id}>{i.ad}</SelectItem>)}
+                {allowedIller.map((i) => <SelectItem key={i.id} value={i.id}>{i.ad}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
@@ -257,6 +264,7 @@ const Ozet = ({ viewMode }: { viewMode: AppMode }) => {
 
 const SandikListesi = ({ viewMode }: { viewMode: AppMode }) => {
   const ds = useDataset();
+  const { ilIds: allowedIlIds, isIlAdmin } = useIlAdminIller();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const turler = useMemo(() => turleriForMode(viewMode), [viewMode]);
@@ -277,11 +285,12 @@ const SandikListesi = ({ viewMode }: { viewMode: AppMode }) => {
       const o = okulMap[s.okul_id];
       const i = o ? ilceMap[o.ilce_id] : undefined;
       const il = i ? ilMap[i.il_id] : undefined;
+      if (isIlAdmin && (!il || !allowedIlIds.has(il.id))) return false;
       const text = `${s.sandik_no} ${o?.ad ?? ""} ${i?.ad ?? ""} ${il?.ad ?? ""}`.toLocaleLowerCase("tr");
       return q ? text.includes(q) : true;
     });
     return list.slice(0, 200);
-  }, [ds.sandiklar, okulMap, ilceMap, ilMap, search]);
+  }, [ds.sandiklar, okulMap, ilceMap, ilMap, search, isIlAdmin, allowedIlIds]);
 
   return (
     <div className="space-y-4">
