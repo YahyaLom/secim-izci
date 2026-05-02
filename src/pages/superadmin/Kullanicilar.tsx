@@ -10,9 +10,9 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
-import { Eye, EyeOff, Lock, Plus, RotateCcw, Trash2, Search, Building2 } from "lucide-react";
+import { Eye, EyeOff, Lock, Plus, RotateCcw, Trash2, Search, Building2, MapPin } from "lucide-react";
 
-type AppRoleClient = "superadmin" | "admin" | "musahit" | "musahit_yonetici";
+type AppRoleClient = "superadmin" | "admin" | "il_admin" | "musahit" | "musahit_yonetici";
 
 interface Profile {
   id: string; user_id: string; username: string; full_name: string | null;
@@ -25,6 +25,7 @@ interface SandikFlat {
 interface OkulFlat {
   id: string; ad: string; ilce_id: string; ilce_ad: string; il_id: string; il_ad: string;
 }
+interface IlRow { id: string; ad: string; }
 
 const Kullanicilar = () => {
   const [profiles, setProfiles] = useState<Profile[]>([]);
@@ -33,29 +34,35 @@ const Kullanicilar = () => {
   const [okullar, setOkullar] = useState<OkulFlat[]>([]);
   const [musahitSandik, setMusahitSandik] = useState<Record<string, string[]>>({});
   const [yoneticiOkul, setYoneticiOkul] = useState<Record<string, string[]>>({});
+  const [iller, setIller] = useState<IlRow[]>([]);
+  const [ilAdminIller, setIlAdminIller] = useState<Record<string, string[]>>({});
   const [showPwd, setShowPwd] = useState<Record<string, boolean>>({});
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"musahit" | "yonetici" | "admin" | "atamalar">("musahit");
+  const [tab, setTab] = useState<"musahit" | "yonetici" | "admin" | "il_admin" | "atamalar">("musahit");
   const [form, setForm] = useState({
     username: "", password: "", full_name: "",
     role: "musahit" as Exclude<AppRoleClient, "superadmin">,
     sandik_ids: [] as string[],
     okul_ids: [] as string[],
+    il_ids: [] as string[],
     fIl: "", fIlce: "", fOkul: "",
     sandikSearch: "",
     okulSearch: "",
+    ilSearch: "",
   });
   const [pwdOpen, setPwdOpen] = useState<string | null>(null);
   const [newPwd, setNewPwd] = useState("");
 
   const load = async () => {
-    const [{ data: p }, { data: r }, { data: s }, { data: o }, { data: ms }, { data: myo }] = await Promise.all([
+    const [{ data: p }, { data: r }, { data: s }, { data: o }, { data: ms }, { data: myo }, { data: il }, { data: iai }] = await Promise.all([
       supabase.from("profiles").select("*").order("created_at", { ascending: false }),
       supabase.from("user_roles").select("user_id, role"),
       supabase.from("sandiklar").select("id, sandik_no, okul_id, okullar(id, ad, ilce_id, ilceler(id, ad, il_id, iller(id, ad)))").order("sandik_no"),
       supabase.from("okullar").select("id, ad, ilce_id, ilceler(id, ad, il_id, iller(id, ad))"),
       supabase.from("musahit_sandik").select("user_id, sandik_id"),
       supabase.from("musahit_yonetici_okul").select("user_id, okul_id"),
+      supabase.from("iller").select("id, ad").order("ad"),
+      supabase.from("il_admin_iller").select("user_id, il_id"),
     ]);
     setProfiles((p ?? []) as any);
     const map: Record<string, AppRoleClient> = {};
@@ -81,6 +88,10 @@ const Kullanicilar = () => {
     const myoMap: Record<string, string[]> = {};
     (myo ?? []).forEach((row: any) => { (myoMap[row.user_id] = myoMap[row.user_id] || []).push(row.okul_id); });
     setYoneticiOkul(myoMap);
+    setIller((il ?? []) as any);
+    const iaiMap: Record<string, string[]> = {};
+    (iai ?? []).forEach((row: any) => { (iaiMap[row.user_id] = iaiMap[row.user_id] || []).push(row.il_id); });
+    setIlAdminIller(iaiMap);
   };
   useEffect(() => { load(); }, []);
 
@@ -88,12 +99,14 @@ const Kullanicilar = () => {
     if (!form.username || !form.password) return toast.error("Kullanıcı adı ve şifre zorunlu");
     if (form.role === "musahit" && form.sandik_ids.length === 0) return toast.error("En az bir sandık seçilmeli");
     if (form.role === "musahit_yonetici" && form.okul_ids.length === 0) return toast.error("En az bir okul seçilmeli");
+    if (form.role === "il_admin" && form.il_ids.length === 0) return toast.error("En az bir il seçilmeli");
     const { data, error } = await supabase.functions.invoke("create-user", {
       body: {
         username: form.username, password: form.password, full_name: form.full_name,
         role: form.role,
         sandik_ids: form.role === "musahit" ? form.sandik_ids : [],
         okul_ids: form.role === "musahit_yonetici" ? form.okul_ids : [],
+        il_ids: form.role === "il_admin" ? form.il_ids : [],
       },
     });
     if (error || !data?.ok) return toast.error(data?.error || error?.message || "Hata");
@@ -105,9 +118,9 @@ const Kullanicilar = () => {
 
   const resetForm = () => setForm({
     username: "", password: "", full_name: "",
-    role: tab === "admin" ? "admin" : tab === "yonetici" ? "musahit_yonetici" : "musahit",
-    sandik_ids: [], okul_ids: [],
-    fIl: "", fIlce: "", fOkul: "", sandikSearch: "", okulSearch: "",
+    role: tab === "admin" ? "admin" : tab === "il_admin" ? "il_admin" : tab === "yonetici" ? "musahit_yonetici" : "musahit",
+    sandik_ids: [], okul_ids: [], il_ids: [],
+    fIl: "", fIlce: "", fOkul: "", sandikSearch: "", okulSearch: "", ilSearch: "",
   });
 
   const remove = async (uid: string) => {
@@ -180,6 +193,24 @@ const Kullanicilar = () => {
     load();
   };
 
+  // İl admini il atamaları (aynı il birden fazla il_admin'e atanabilir)
+  const updateIlAdminAssignments = async (uid: string, newIds: string[]) => {
+    const current = new Set(ilAdminIller[uid] ?? []);
+    const next = new Set(newIds);
+    const toAdd = [...next].filter((x) => !current.has(x));
+    const toRemove = [...current].filter((x) => !next.has(x));
+    if (toAdd.length) {
+      const { error } = await supabase.from("il_admin_iller").insert(toAdd.map((iid) => ({ user_id: uid, il_id: iid })));
+      if (error) return toast.error(error.message);
+    }
+    if (toRemove.length) {
+      const { error } = await supabase.from("il_admin_iller").delete().eq("user_id", uid).in("il_id", toRemove);
+      if (error) return toast.error(error.message);
+    }
+    toast.success("İl atamaları güncellendi");
+    load();
+  };
+
   // ===== Filtreler (sandık seçimi için) =====
   const ilOptions = useMemo(() => {
     const m = new Map<string, string>();
@@ -227,6 +258,7 @@ const Kullanicilar = () => {
   const adminList = visibleProfiles.filter((p) => roles[p.user_id] === "admin");
   const musahitList = visibleProfiles.filter((p) => roles[p.user_id] === "musahit");
   const yoneticiList = visibleProfiles.filter((p) => roles[p.user_id] === "musahit_yonetici");
+  const ilAdminList = visibleProfiles.filter((p) => roles[p.user_id] === "il_admin");
 
   const sandikLabel = (id: string) => {
     const s = sandiklar.find((x) => x.id === id);
@@ -236,14 +268,16 @@ const Kullanicilar = () => {
     const o = okullar.find((x) => x.id === id);
     return o ? `${o.il_ad}/${o.ilce_ad}/${o.ad}` : id;
   };
+  const ilLabel = (id: string) => iller.find((x) => x.id === id)?.ad ?? id;
 
   const renderUserCard = (p: Profile) => {
     const r = roles[p.user_id];
     const assignedSandiklar = musahitSandik[p.user_id] ?? [];
     const assignedOkullar = yoneticiOkul[p.user_id] ?? [];
+    const assignedIller = ilAdminIller[p.user_id] ?? [];
     const sandikCountForYonetici = assignedOkullar.reduce((sum, oid) => sum + sandiklar.filter((s) => s.okul_id === oid).length, 0);
-    const roleLabel = r === "admin" ? "Admin" : r === "musahit_yonetici" ? "Müşahit Yöneticisi" : "Müşahit";
-    const roleVariant = r === "admin" ? "default" : r === "musahit_yonetici" ? "default" : "secondary";
+    const roleLabel = r === "admin" ? "Admin" : r === "il_admin" ? "İl Admini" : r === "musahit_yonetici" ? "Müşahit Yöneticisi" : "Müşahit";
+    const roleVariant = r === "admin" ? "default" : r === "il_admin" ? "default" : r === "musahit_yonetici" ? "default" : "secondary";
 
     return (
       <Card key={p.id}>
@@ -292,9 +326,20 @@ const Kullanicilar = () => {
               <p><span className="text-muted-foreground">Giriş Sayısı: </span>{p.login_count}</p>
             </>
           )}
+          {r === "il_admin" && (
+            <>
+              <p><span className="text-muted-foreground">Atanmış İller ({assignedIller.length}): </span></p>
+              {assignedIller.length > 0 ? (
+                <div className="flex flex-wrap gap-1">
+                  {assignedIller.map((iid) => <Badge key={iid} variant="outline" className="text-xs">{ilLabel(iid)}</Badge>)}
+                </div>
+              ) : <p className="text-xs text-muted-foreground">Atanmış il yok.</p>}
+              <p><span className="text-muted-foreground">Giriş Sayısı: </span>{p.login_count}</p>
+            </>
+          )}
           <div className="flex flex-wrap gap-2 pt-2">
             <Button size="sm" variant="outline" onClick={() => { setPwdOpen(p.user_id); setNewPwd(""); }}>Şifre Değiştir</Button>
-            {(r === "musahit" || r === "musahit_yonetici") && (
+            {(r === "musahit" || r === "musahit_yonetici" || r === "il_admin") && (
               <Button size="sm" variant="outline" onClick={() => resetLogin(p.user_id)}><RotateCcw className="w-3 h-3 mr-1" /> Sayacı Sıfırla</Button>
             )}
             {r === "musahit" && (
@@ -302,6 +347,9 @@ const Kullanicilar = () => {
             )}
             {r === "musahit_yonetici" && (
               <OkulAssignDialog uid={p.user_id} current={assignedOkullar} okullar={okullar} onSave={(ids) => updateOkulAssignments(p.user_id, ids)} />
+            )}
+            {r === "il_admin" && (
+              <IlAssignDialog uid={p.user_id} current={assignedIller} iller={iller} onSave={(ids) => updateIlAdminAssignments(p.user_id, ids)} />
             )}
             <Button size="sm" variant="ghost" className="text-destructive" onClick={() => remove(p.user_id)}><Trash2 className="w-3 h-3 mr-1" /> Sil</Button>
           </div>
