@@ -150,6 +150,27 @@ export type Database = {
         }
         Relationships: []
       }
+      il_admin_iller: {
+        Row: {
+          created_at: string
+          id: string
+          il_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          il_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          il_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       ilceler: {
         Row: {
           ad: string
@@ -572,7 +593,12 @@ export type Database = {
     }
     Enums: {
       app_mode: "yerel" | "genel"
-      app_role: "superadmin" | "admin" | "musahit" | "musahit_yonetici"
+      app_role:
+        | "superadmin"
+        | "admin"
+        | "musahit"
+        | "musahit_yonetici"
+        | "il_admin"
       secim_turu:
         | "il_belediye"
         | "ilce_belediye"
@@ -706,7 +732,13 @@ export const Constants = {
   public: {
     Enums: {
       app_mode: ["yerel", "genel"],
-      app_role: ["superadmin", "admin", "musahit", "musahit_yonetici"],
+      app_role: [
+        "superadmin",
+        "admin",
+        "musahit",
+        "musahit_yonetici",
+        "il_admin",
+      ],
       secim_turu: [
         "il_belediye",
         "ilce_belediye",
