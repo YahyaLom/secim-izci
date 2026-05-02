@@ -14,6 +14,7 @@ import { SECIM_TURLERI, SecimTuru, secimKisa, turleriForMode, modeLabel, AppMode
 import { useAppMode } from "@/hooks/useAppMode";
 import { useIlAdminIller } from "@/hooks/useIlAdminIller";
 import DetayliGorunum from "@/pages/admin/DetayliGorunum";
+import Kiyaslama from "@/pages/admin/Kiyaslama";
 
 interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; logo_url?: string | null; }
 interface Aday { id: string; ad: string; foto_url: string | null; ittifak_id: string | null; bagimsiz: boolean; sira: number | null; secim_turu: string; }
@@ -360,6 +361,7 @@ const AdminDashboard = () => {
     { to: "/admin", label: "Özet" },
     { to: "/admin/sandiklar", label: "Sandık Verileri" },
     { to: "/admin/detayli", label: "Detaylı Görünüm" },
+    { to: "/admin/kiyaslama", label: "Kıyaslama" },
   ];
   return (
     <AppShell title="Yönetici Paneli" nav={nav}>
@@ -385,6 +387,7 @@ const AdminDashboard = () => {
         <Route index element={<Ozet viewMode={viewMode} />} />
         <Route path="sandiklar" element={<SandikListesi viewMode={viewMode} />} />
         <Route path="detayli" element={<DetayliGorunum viewMode={viewMode} />} />
+        <Route path="kiyaslama" element={<Kiyaslama viewMode={viewMode} />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Routes>
     </AppShell>
