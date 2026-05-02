@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, MapPin, Vote, Users, CheckCircle2, AlertTriangle, Activity, Trophy } from "lucide-react";
 import { geoMercator, geoIdentity, geoPath } from "d3-geo";
 import { SECIM_TURLERI, SecimTuru, secimKisa, turleriForMode, AppMode } from "@/lib/secim";
+import { useIlAdminIller } from "@/hooks/useIlAdminIller";
 
 interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; }
 interface Aday { id: string; ad: string; foto_url: string | null; ittifak_id: string | null; bagimsiz: boolean; sira: number | null; secim_turu: string; kisaltma?: string | null; renk?: string | null; }
@@ -42,6 +43,7 @@ const matchKey = (s: string) => {
 };
 
 const DetayliGorunum = ({ viewMode = "yerel" }: { viewMode?: AppMode }) => {
+  const { ilIds: allowedIlIds, isIlAdmin } = useIlAdminIller();
   const [iller, setIller] = useState<Il[]>([]);
   const [ilceler, setIlceler] = useState<Ilce[]>([]);
   const [okullar, setOkullar] = useState<Okul[]>([]);
