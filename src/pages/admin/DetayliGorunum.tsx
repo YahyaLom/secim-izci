@@ -6,9 +6,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, MapPin, Vote, Users, CheckCircle2, AlertTriangle, Activity, Trophy } from "lucide-react";
 import { geoMercator, geoIdentity, geoPath } from "d3-geo";
-import { SECIM_TURLERI, SecimTuru, secimKisa } from "@/lib/secim";
+import { SECIM_TURLERI, SecimTuru, secimKisa, turleriForMode, AppMode } from "@/lib/secim";
 
 interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; }
+interface Aday { id: string; ad: string; foto_url: string | null; ittifak_id: string | null; bagimsiz: boolean; sira: number | null; secim_turu: string; kisaltma?: string | null; renk?: string | null; }
+interface Ittifak { id: string; ad: string; kisaltma: string | null; renk: string | null; }
+interface AdayOy { id: string; sandik_id: string; aday_id: string; oy_sayisi: number; secim_turu: SecimTuru; }
 interface Il { id: string; ad: string; }
 interface Ilce { id: string; ad: string; il_id: string; }
 interface Okul { id: string; ad: string; ilce_id: string; }
@@ -38,7 +41,7 @@ const matchKey = (s: string) => {
   return ALIAS[n] ?? n;
 };
 
-const DetayliGorunum = () => {
+const DetayliGorunum = ({ viewMode = "yerel" }: { viewMode?: AppMode }) => {
   const [iller, setIller] = useState<Il[]>([]);
   const [ilceler, setIlceler] = useState<Ilce[]>([]);
   const [okullar, setOkullar] = useState<Okul[]>([]);
@@ -46,19 +49,24 @@ const DetayliGorunum = () => {
   const [sonuclar, setSonuclar] = useState<Sonuc[]>([]);
   const [oylar, setOylar] = useState<Oy[]>([]);
   const [partiler, setPartiler] = useState<Parti[]>([]);
+  const [adaylar, setAdaylar] = useState<Aday[]>([]);
+  const [ittifaklar, setIttifaklar] = useState<Ittifak[]>([]);
+  const [adayOylari, setAdayOylari] = useState<AdayOy[]>([]);
   const [geo, setGeo] = useState<any>(null);
   const [ilceGeo, setIlceGeo] = useState<any>(null);
   const [ilceGeoLoading, setIlceGeoLoading] = useState(false);
   const [hoverIlceId, setHoverIlceId] = useState<string | null>(null);
 
-  const [secim, setSecim] = useState<SecimTuru>("il_belediye");
+  const turler = useMemo(() => turleriForMode(viewMode), [viewMode]);
+  const [secim, setSecim] = useState<SecimTuru>(turler[0]);
+  useEffect(() => { setSecim(turler[0]); }, [turler]);
   const [seciliIlId, setSeciliIlId] = useState<string | null>(null);
   const [seciliIlceId, setSeciliIlceId] = useState<string | null>(null);
   const [hoverIlId, setHoverIlId] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
-      const [il, ilc, ok, sa, so, pa, oy] = await Promise.all([
+      const [il, ilc, ok, sa, so, pa, oy, ad, it, ao] = await Promise.all([
         supabase.from("iller").select("id, ad").order("ad"),
         supabase.from("ilceler").select("id, ad, il_id"),
         supabase.from("okullar").select("id, ad, ilce_id"),
@@ -66,6 +74,9 @@ const DetayliGorunum = () => {
         supabase.from("sandik_sonuclari").select("id, sandik_id, kullanilan_oy, gecersiz_oy, secim_turu"),
         supabase.from("partiler").select("id, ad, kisaltma, renk, sira").order("sira"),
         supabase.from("parti_oylari").select("id, sandik_id, parti_id, oy_sayisi, secim_turu"),
+        supabase.from("adaylar").select("*").order("sira"),
+        supabase.from("ittifaklar").select("*"),
+        supabase.from("aday_oylari").select("id, sandik_id, aday_id, oy_sayisi, secim_turu"),
       ]);
       setIller((il.data ?? []) as any);
       setIlceler((ilc.data ?? []) as any);
@@ -74,6 +85,9 @@ const DetayliGorunum = () => {
       setSonuclar((so.data ?? []) as any);
       setPartiler((pa.data ?? []) as any);
       setOylar((oy.data ?? []) as any);
+      setAdaylar((ad.data ?? []) as any);
+      setIttifaklar((it.data ?? []) as any);
+      setAdayOylari((ao.data ?? []) as any);
     })();
     fetch("/maps/tr-cities.json").then((r) => r.json()).then(setGeo).catch(() => setGeo(null));
   }, []);
@@ -100,9 +114,34 @@ const DetayliGorunum = () => {
   }, [sandiklar, okulById, ilceById]);
 
   const partiById = useMemo(() => Object.fromEntries(partiler.map((p) => [p.id, p])), [partiler]);
+  // Genel modda adayları "parti" gibi muamele etmek için unify et (renk = ittifak rengi, kisaltma vs)
+  const isGenel = secim === "cumhurbaskanligi";
+  const adayAsParti = useMemo<Parti[]>(() => {
+    return adaylar.filter((a) => a.secim_turu === "cumhurbaskanligi").map((a) => {
+      const it = a.ittifak_id ? ittifaklar.find((x) => x.id === a.ittifak_id) : null;
+      return {
+        id: a.id,
+        ad: a.ad,
+        kisaltma: it?.kisaltma || a.ad.split(" ").slice(-1)[0],
+        renk: it?.renk || "#3b82f6",
+        sira: a.sira ?? 0,
+      };
+    });
+  }, [adaylar, ittifaklar]);
+  const adayPartiById = useMemo(() => Object.fromEntries(adayAsParti.map((p) => [p.id, p])), [adayAsParti]);
+  const effectivePartiById = isGenel ? adayPartiById : partiById;
+  const effectivePartiler = isGenel ? adayAsParti : partiler;
 
   // Bölgesel hesap (parti oy toplamı) — verilen sandık id seti için
-  const oylarBySecim = useMemo(() => oylar.filter((o) => o.secim_turu === secim), [oylar, secim]);
+  const oylarBySecim = useMemo(() => {
+    if (isGenel) {
+      // aday_oylari'nı parti_oylari şekline normalize et: parti_id alanına aday_id koy
+      return adayOylari
+        .filter((o) => o.secim_turu === secim)
+        .map((o) => ({ id: o.id, sandik_id: o.sandik_id, parti_id: o.aday_id, oy_sayisi: o.oy_sayisi, secim_turu: o.secim_turu })) as Oy[];
+    }
+    return oylar.filter((o) => o.secim_turu === secim);
+  }, [oylar, adayOylari, secim, isGenel]);
   const sonuclarBySecim = useMemo(() => sonuclar.filter((s) => s.secim_turu === secim), [sonuclar, secim]);
 
   const aggregate = (sandikIds: Set<string>) => {
@@ -140,7 +179,7 @@ const DetayliGorunum = () => {
       const agg = aggregate(ids);
       let winnerId: string | null = null; let max = 0;
       Object.entries(agg.sums).forEach(([pid, v]) => { if (v > max) { max = v; winnerId = pid; } });
-      const winner = winnerId ? partiById[winnerId] ?? null : null;
+      const winner = winnerId ? effectivePartiById[winnerId] ?? null : null;
       m[il.id] = {
         winner,
         oran: agg.toplamGecerli > 0 ? (max / agg.toplamGecerli) * 100 : 0,
@@ -149,7 +188,7 @@ const DetayliGorunum = () => {
       };
     });
     return m;
-  }, [iller, ilSandikIds, oylarBySecim, partiById]);
+  }, [iller, ilSandikIds, oylarBySecim, effectivePartiById]);
 
   // Türkiye geneli
   const allIds = useMemo(() => new Set(sandiklar.map((s) => s.id)), [sandiklar]);
@@ -157,11 +196,11 @@ const DetayliGorunum = () => {
     const agg = aggregate(allIds);
     const tSecmen = sandiklar.reduce((a, s) => a + (s.toplam_secmen || 0), 0);
     const ranking = Object.entries(agg.sums)
-      .map(([pid, v]) => ({ parti: partiById[pid], oy: v, oran: agg.toplamGecerli > 0 ? (v / agg.toplamGecerli) * 100 : 0 }))
+      .map(([pid, v]) => ({ parti: effectivePartiById[pid], oy: v, oran: agg.toplamGecerli > 0 ? (v / agg.toplamGecerli) * 100 : 0 }))
       .filter((r) => r.parti)
       .sort((a, b) => b.oy - a.oy);
     return { ...agg, tSecmen, toplamSandik: sandiklar.length, ranking };
-  }, [allIds, sandiklar, oylarBySecim, partiById]);
+  }, [allIds, sandiklar, oylarBySecim, effectivePartiById]);
 
   const katilim = genel.tSecmen > 0 ? (genel.kullanilan / genel.tSecmen) * 100 : 0;
   const sandikIlerleme = genel.toplamSandik > 0 ? (genel.giriliSandikSayisi / genel.toplamSandik) * 100 : 0;
@@ -248,7 +287,7 @@ const DetayliGorunum = () => {
       Object.entries(agg.sums).forEach(([pid, v]) => { if (v > max) { max = v; winnerId = pid; } });
       return {
         ilce: ic,
-        winner: winnerId ? partiById[winnerId] : null,
+        winner: winnerId ? effectivePartiById[winnerId] : null,
         oran: agg.toplamGecerli > 0 ? (max / agg.toplamGecerli) * 100 : 0,
         toplam: agg.toplamGecerli,
         sandikSayisi: sIds.size,
@@ -256,7 +295,7 @@ const DetayliGorunum = () => {
         veri: agg.toplamGecerli > 0,
       };
     }).sort((a, b) => a.ilce.ad.localeCompare(b.ilce.ad, "tr"));
-  }, [seciliIlId, ilceler, okullar, sandiklar, oylarBySecim, partiById]);
+  }, [seciliIlId, ilceler, okullar, sandiklar, oylarBySecim, effectivePartiById]);
 
   // İlçe id eşlemesi (geojson 'name' → ilce kaydı)
   const ilceRowById = useMemo(() => {
@@ -297,11 +336,11 @@ const DetayliGorunum = () => {
     const ids = ilSandikIds[seciliIlId] ?? new Set<string>();
     const agg = aggregate(ids);
     const ranking = Object.entries(agg.sums)
-      .map(([pid, v]) => ({ parti: partiById[pid], oy: v, oran: agg.toplamGecerli > 0 ? (v / agg.toplamGecerli) * 100 : 0 }))
+      .map(([pid, v]) => ({ parti: effectivePartiById[pid], oy: v, oran: agg.toplamGecerli > 0 ? (v / agg.toplamGecerli) * 100 : 0 }))
       .filter((r) => r.parti)
       .sort((a, b) => b.oy - a.oy);
     return { ...agg, ranking, toplamSandik: ids.size };
-  }, [seciliIlId, ilSandikIds, oylarBySecim, partiById]);
+  }, [seciliIlId, ilSandikIds, oylarBySecim, effectivePartiById]);
 
   const seciliIlceAgg = useMemo(() => {
     if (!seciliIlceId) return null;
@@ -312,11 +351,11 @@ const DetayliGorunum = () => {
       .filter((s) => okulIds.includes(s.okul_id))
       .reduce((a, s) => a + (s.toplam_secmen || 0), 0);
     const ranking = Object.entries(agg.sums)
-      .map(([pid, v]) => ({ parti: partiById[pid], oy: v, oran: agg.toplamGecerli > 0 ? (v / agg.toplamGecerli) * 100 : 0 }))
+      .map(([pid, v]) => ({ parti: effectivePartiById[pid], oy: v, oran: agg.toplamGecerli > 0 ? (v / agg.toplamGecerli) * 100 : 0 }))
       .filter((r) => r.parti)
       .sort((a, b) => b.oy - a.oy);
     return { ...agg, ranking, toplamSandik: ids.size, tSecmen };
-  }, [seciliIlceId, okullar, sandiklar, oylarBySecim, partiById]);
+  }, [seciliIlceId, okullar, sandiklar, oylarBySecim, effectivePartiById]);
 
   const hoverIl = hoverIlId ? ilSonucMap[hoverIlId] : null;
   const hoverIlAd = hoverIlId ? iller.find((i) => i.id === hoverIlId)?.ad : null;
@@ -331,10 +370,9 @@ const DetayliGorunum = () => {
         </div>
         <Tabs value={secim} onValueChange={(v) => setSecim(v as SecimTuru)}>
           <TabsList>
-            {SECIM_TURLERI.filter((t) => t.value !== "ilce_belediye").map((t) => (
+            {SECIM_TURLERI.filter((t) => turler.includes(t.value)).map((t) => (
               <TabsTrigger key={t.value} value={t.value}>{t.kisa}</TabsTrigger>
             ))}
-            <TabsTrigger value="ilce_belediye">{secimKisa("ilce_belediye")}</TabsTrigger>
           </TabsList>
         </Tabs>
       </div>
@@ -470,7 +508,7 @@ const DetayliGorunum = () => {
                 {/* Lejant */}
                 <div className="flex flex-wrap items-center gap-3 mt-3 px-1">
                   <span className="text-xs text-muted-foreground">Önde gelen parti:</span>
-                  {partiler.slice(0, 8).map((p) => {
+                  {effectivePartiler.slice(0, 8).map((p) => {
                     const has = Object.values(ilSonucMap).some((v) => v.winner?.id === p.id);
                     if (!has) return null;
                     return (
@@ -560,7 +598,7 @@ const DetayliGorunum = () => {
                 )}
                 <div className="flex flex-wrap items-center gap-3 mt-3 px-1">
                   <span className="text-xs text-muted-foreground">Önde gelen parti:</span>
-                  {partiler.map((p) => {
+                  {effectivePartiler.map((p) => {
                     const has = seciliIlIlceler.some((r) => r.winner?.id === p.id);
                     if (!has) return null;
                     return (

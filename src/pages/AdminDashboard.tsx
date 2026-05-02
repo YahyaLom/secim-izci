@@ -10,10 +10,14 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from "recharts";
 import { Users, Vote as VoteIcon, AlertTriangle, CheckCircle2, ArrowLeft } from "lucide-react";
-import { SECIM_TURLERI, SecimTuru, secimKisa } from "@/lib/secim";
+import { SECIM_TURLERI, SecimTuru, secimKisa, turleriForMode, modeLabel, AppMode } from "@/lib/secim";
+import { useAppMode } from "@/hooks/useAppMode";
 import DetayliGorunum from "@/pages/admin/DetayliGorunum";
 
 interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; logo_url?: string | null; }
+interface Aday { id: string; ad: string; foto_url: string | null; ittifak_id: string | null; bagimsiz: boolean; sira: number | null; secim_turu: string; }
+interface Ittifak { id: string; ad: string; kisaltma: string | null; renk: string | null; }
+interface AdayOy { id: string; sandik_id: string; aday_id: string; oy_sayisi: number; secim_turu: SecimTuru; }
 interface Il { id: string; ad: string; }
 interface Ilce { id: string; ad: string; il_id: string; }
 interface Okul { id: string; ad: string; ilce_id: string; }
@@ -29,10 +33,13 @@ const useDataset = () => {
   const [sonuclar, setSonuclar] = useState<Sonuc[]>([]);
   const [partiler, setPartiler] = useState<Parti[]>([]);
   const [oylar, setOylar] = useState<Oy[]>([]);
+  const [adaylar, setAdaylar] = useState<Aday[]>([]);
+  const [ittifaklar, setIttifaklar] = useState<Ittifak[]>([]);
+  const [adayOylari, setAdayOylari] = useState<AdayOy[]>([]);
   const [profiles, setProfiles] = useState<Record<string, { username: string; full_name: string | null }>>({});
 
   const reload = async () => {
-    const [il, ilc, ok, sa, so, pa, oy, pr] = await Promise.all([
+    const [il, ilc, ok, sa, so, pa, oy, pr, ad, it, ao] = await Promise.all([
       supabase.from("iller").select("*").order("plaka"),
       supabase.from("ilceler").select("*"),
       supabase.from("okullar").select("*"),
@@ -41,22 +48,28 @@ const useDataset = () => {
       supabase.from("partiler").select("*").order("sira"),
       supabase.from("parti_oylari").select("*"),
       supabase.from("profiles").select("user_id, username, full_name"),
+      supabase.from("adaylar").select("*").order("sira"),
+      supabase.from("ittifaklar").select("*"),
+      supabase.from("aday_oylari").select("*"),
     ]);
     setIller((il.data ?? []) as any); setIlceler((ilc.data ?? []) as any); setOkullar((ok.data ?? []) as any);
     setSandiklar((sa.data ?? []) as any); setSonuclar((so.data ?? []) as any);
     setPartiler((pa.data ?? []) as any); setOylar((oy.data ?? []) as any);
+    setAdaylar((ad.data ?? []) as any); setIttifaklar((it.data ?? []) as any); setAdayOylari((ao.data ?? []) as any);
     const map: Record<string, any> = {};
     (pr.data ?? []).forEach((p: any) => { map[p.user_id] = { username: p.username, full_name: p.full_name }; });
     setProfiles(map);
   };
   useEffect(() => { reload(); }, []);
 
-  return { iller, ilceler, okullar, sandiklar, sonuclar, partiler, oylar, profiles, reload };
+  return { iller, ilceler, okullar, sandiklar, sonuclar, partiler, oylar, adaylar, ittifaklar, adayOylari, profiles, reload };
 };
 
-const Ozet = () => {
+const Ozet = ({ viewMode }: { viewMode: AppMode }) => {
   const ds = useDataset();
-  const [secim, setSecim] = useState<SecimTuru>("il_belediye");
+  const turler = useMemo(() => turleriForMode(viewMode), [viewMode]);
+  const [secim, setSecim] = useState<SecimTuru>(turler[0]);
+  useEffect(() => { setSecim(turler[0]); }, [turler]);
   const [filIl, setFilIl] = useState("all");
   const [filIlce, setFilIlce] = useState("all");
   const [filOkul, setFilOkul] = useState("all");
@@ -77,24 +90,48 @@ const Ozet = () => {
   const sandikIds = useMemo(() => new Set(scopedSandiklar.map((s) => s.id)), [scopedSandiklar]);
   const scopedSonuclar = useMemo(() => ds.sonuclar.filter((s) => sandikIds.has(s.sandik_id) && s.secim_turu === secim), [ds.sonuclar, sandikIds, secim]);
   const scopedOylar = useMemo(() => ds.oylar.filter((o) => sandikIds.has(o.sandik_id) && o.secim_turu === secim), [ds.oylar, sandikIds, secim]);
+  const scopedAdayOylari = useMemo(() => ds.adayOylari.filter((o) => sandikIds.has(o.sandik_id) && o.secim_turu === secim), [ds.adayOylari, sandikIds, secim]);
+  const isGenel = secim === "cumhurbaskanligi";
 
   const totals = useMemo(() => {
     const tSecmen = scopedSandiklar.reduce((a, s) => a + (s.toplam_secmen || 0), 0);
     const tKullanilan = scopedSonuclar.reduce((a, s) => a + (s.kullanilan_oy || 0), 0);
     const tGecersiz = scopedSonuclar.reduce((a, s) => a + (s.gecersiz_oy || 0), 0);
-    const tGecerli = scopedOylar.reduce((a, o) => a + (o.oy_sayisi || 0), 0);
+    const tGecerli = isGenel
+      ? scopedAdayOylari.reduce((a, o) => a + (o.oy_sayisi || 0), 0)
+      : scopedOylar.reduce((a, o) => a + (o.oy_sayisi || 0), 0);
     return { tSecmen, tKullanilan, tGecersiz, tGecerli };
-  }, [scopedSandiklar, scopedSonuclar, scopedOylar]);
+  }, [scopedSandiklar, scopedSonuclar, scopedOylar, scopedAdayOylari, isGenel]);
 
   const partiData = useMemo(() => {
+    if (isGenel) {
+      const sums: Record<string, number> = {};
+      scopedAdayOylari.forEach((o) => { sums[o.aday_id] = (sums[o.aday_id] || 0) + (o.oy_sayisi || 0); });
+      const total = Object.values(sums).reduce((a, b) => a + b, 0);
+      return ds.adaylar
+        .filter((a) => a.secim_turu === "cumhurbaskanligi")
+        .map((a) => {
+          const v = sums[a.id] || 0;
+          const it = a.ittifak_id ? ds.ittifaklar.find((x) => x.id === a.ittifak_id) : null;
+          return {
+            id: a.id,
+            name: it?.kisaltma || a.ad,
+            ad: a.ad,
+            oy: v,
+            renk: it?.renk || "#3b82f6",
+            oran: total > 0 ? (v / total) * 100 : 0,
+            foto_url: a.foto_url,
+          };
+        }).filter((p) => p.oy > 0).sort((a, b) => b.oy - a.oy);
+    }
     const sums: Record<string, number> = {};
     scopedOylar.forEach((o) => { sums[o.parti_id] = (sums[o.parti_id] || 0) + (o.oy_sayisi || 0); });
     const total = Object.values(sums).reduce((a, b) => a + b, 0);
     return ds.partiler.map((p) => {
       const v = sums[p.id] || 0;
-      return { id: p.id, name: p.kisaltma || p.ad, ad: p.ad, oy: v, renk: p.renk || "#3b82f6", oran: total > 0 ? (v / total) * 100 : 0 };
+      return { id: p.id, name: p.kisaltma || p.ad, ad: p.ad, oy: v, renk: p.renk || "#3b82f6", oran: total > 0 ? (v / total) * 100 : 0, foto_url: null as string | null };
     }).filter((p) => p.oy > 0).sort((a, b) => b.oy - a.oy);
-  }, [ds.partiler, scopedOylar]);
+  }, [ds.partiler, ds.adaylar, ds.ittifaklar, scopedOylar, scopedAdayOylari, isGenel]);
 
   const katilim = totals.tSecmen > 0 ? (totals.tKullanilan / totals.tSecmen) * 100 : 0;
   const giriliSandik = scopedSonuclar.length;
@@ -102,8 +139,8 @@ const Ozet = () => {
   return (
     <div className="space-y-4">
       <Tabs value={secim} onValueChange={(v) => setSecim(v as SecimTuru)}>
-        <TabsList className="grid w-full grid-cols-3 h-auto">
-          {SECIM_TURLERI.map((t) => (
+        <TabsList className="grid w-full h-auto" style={{ gridTemplateColumns: `repeat(${turler.length}, minmax(0, 1fr))` }}>
+          {SECIM_TURLERI.filter((t) => turler.includes(t.value)).map((t) => (
             <TabsTrigger key={t.value} value={t.value} className="text-xs sm:text-sm py-2">{t.kisa}</TabsTrigger>
           ))}
         </TabsList>
@@ -194,13 +231,17 @@ const Ozet = () => {
       </div>
 
       <Card>
-        <CardHeader><CardTitle className="text-base">Parti Sıralaması — {secimKisa(secim)}</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-base">{isGenel ? "Aday" : "Parti"} Sıralaması — {secimKisa(secim)}</CardTitle></CardHeader>
         <CardContent>
           <div className="space-y-2">
             {partiData.map((p, idx) => (
               <div key={p.id} className="flex items-center gap-3">
                 <span className="w-6 text-sm font-medium text-muted-foreground">{idx + 1}.</span>
-                <span className="w-3 h-3 rounded shrink-0" style={{ backgroundColor: p.renk }} />
+                {isGenel && p.foto_url ? (
+                  <img src={p.foto_url} alt={p.ad} className="w-8 h-8 rounded-full object-cover shrink-0 border" style={{ borderColor: p.renk }} />
+                ) : (
+                  <span className="w-3 h-3 rounded shrink-0" style={{ backgroundColor: p.renk }} />
+                )}
                 <span className="font-medium flex-1 truncate">{p.ad}</span>
                 <span className="text-sm tabular-nums">{p.oy.toLocaleString("tr")}</span>
                 <Badge variant="secondary" className="tabular-nums">%{p.oran.toFixed(2)}</Badge>
@@ -214,11 +255,13 @@ const Ozet = () => {
   );
 };
 
-const SandikListesi = () => {
+const SandikListesi = ({ viewMode }: { viewMode: AppMode }) => {
   const ds = useDataset();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
-  const [secim, setSecim] = useState<SecimTuru>("il_belediye");
+  const turler = useMemo(() => turleriForMode(viewMode), [viewMode]);
+  const [secim, setSecim] = useState<SecimTuru>(turler[0]);
+  useEffect(() => { setSecim(turler[0]); }, [turler]);
   const okulMap = useMemo(() => Object.fromEntries(ds.okullar.map((o) => [o.id, o])), [ds.okullar]);
   const ilceMap = useMemo(() => Object.fromEntries(ds.ilceler.map((i) => [i.id, i])), [ds.ilceler]);
   const ilMap = useMemo(() => Object.fromEntries(ds.iller.map((i) => [i.id, i])), [ds.iller]);
@@ -251,8 +294,8 @@ const SandikListesi = () => {
         />
       </div>
       <Tabs value={secim} onValueChange={(v) => setSecim(v as SecimTuru)}>
-        <TabsList className="grid w-full grid-cols-3 h-auto">
-          {SECIM_TURLERI.map((t) => (
+        <TabsList className="grid w-full h-auto" style={{ gridTemplateColumns: `repeat(${turler.length}, minmax(0, 1fr))` }}>
+          {SECIM_TURLERI.filter((t) => turler.includes(t.value)).map((t) => (
             <TabsTrigger key={t.value} value={t.value} className="text-xs sm:text-sm py-2">{t.kisa}</TabsTrigger>
           ))}
         </TabsList>
@@ -293,6 +336,9 @@ const KpiCard = ({ icon, label, value, extra }: { icon: React.ReactNode; label: 
 );
 
 const AdminDashboard = () => {
+  const { mode: activeMode } = useAppMode();
+  const [viewMode, setViewMode] = useState<AppMode>(activeMode);
+  useEffect(() => { setViewMode(activeMode); }, [activeMode]);
   const nav = [
     { to: "/admin", label: "Özet" },
     { to: "/admin/sandiklar", label: "Sandık Verileri" },
@@ -300,10 +346,22 @@ const AdminDashboard = () => {
   ];
   return (
     <AppShell title="Yönetici Paneli" nav={nav}>
+      <div className="mb-4 flex items-center gap-2 flex-wrap">
+        <span className="text-xs text-muted-foreground">Görüntüleme modu:</span>
+        <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as AppMode)}>
+          <TabsList className="h-8">
+            <TabsTrigger value="yerel" className="text-xs px-3">Yerel Seçim</TabsTrigger>
+            <TabsTrigger value="genel" className="text-xs px-3">Genel Seçim</TabsTrigger>
+          </TabsList>
+        </Tabs>
+        <Badge variant={viewMode === activeMode ? "secondary" : "outline"} className="text-[10px]">
+          {viewMode === activeMode ? `Aktif mod: ${modeLabel(activeMode)}` : `Geçmiş mod görüntüleniyor (aktif: ${modeLabel(activeMode)})`}
+        </Badge>
+      </div>
       <Routes>
-        <Route index element={<Ozet />} />
-        <Route path="sandiklar" element={<SandikListesi />} />
-        <Route path="detayli" element={<DetayliGorunum />} />
+        <Route index element={<Ozet viewMode={viewMode} />} />
+        <Route path="sandiklar" element={<SandikListesi viewMode={viewMode} />} />
+        <Route path="detayli" element={<DetayliGorunum viewMode={viewMode} />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Routes>
     </AppShell>
