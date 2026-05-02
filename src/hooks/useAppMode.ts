@@ -9,15 +9,21 @@ import type { AppMode } from "@/lib/secim";
  */
 export const useAppMode = () => {
   const [mode, setMode] = useState<AppMode>("yerel");
+  const [yerelEnabled, setYerelEnabled] = useState<boolean>(true);
+  const [genelEnabled, setGenelEnabled] = useState<boolean>(false);
   const [loading, setLoading] = useState(true);
 
   const fetchMode = useCallback(async () => {
     const { data } = await supabase
       .from("app_settings")
-      .select("active_mode")
+      .select("active_mode, yerel_enabled, genel_enabled")
       .eq("id", true)
       .maybeSingle();
     if (data?.active_mode) setMode(data.active_mode as AppMode);
+    if (data) {
+      setYerelEnabled(!!(data as any).yerel_enabled);
+      setGenelEnabled(!!(data as any).genel_enabled);
+    }
     setLoading(false);
   }, []);
 
@@ -31,6 +37,10 @@ export const useAppMode = () => {
         (payload: any) => {
           const newMode = payload.new?.active_mode;
           if (newMode) setMode(newMode as AppMode);
+          if (payload.new) {
+            if (typeof payload.new.yerel_enabled === "boolean") setYerelEnabled(payload.new.yerel_enabled);
+            if (typeof payload.new.genel_enabled === "boolean") setGenelEnabled(payload.new.genel_enabled);
+          }
         }
       )
       .subscribe();
@@ -48,5 +58,17 @@ export const useAppMode = () => {
     return error;
   }, []);
 
-  return { mode, loading, updateMode, refresh: fetchMode };
+  const updateEnabled = useCallback(async (which: AppMode, enabled: boolean) => {
+    const patch = which === "yerel"
+      ? { yerel_enabled: enabled, updated_at: new Date().toISOString() }
+      : { genel_enabled: enabled, updated_at: new Date().toISOString() };
+    const { error } = await supabase.from("app_settings").update(patch).eq("id", true);
+    if (!error) {
+      if (which === "yerel") setYerelEnabled(enabled);
+      else setGenelEnabled(enabled);
+    }
+    return error;
+  }, []);
+
+  return { mode, yerelEnabled, genelEnabled, loading, updateMode, updateEnabled, refresh: fetchMode };
 };

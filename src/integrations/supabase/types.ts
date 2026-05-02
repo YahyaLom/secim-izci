@@ -129,18 +129,24 @@ export type Database = {
       app_settings: {
         Row: {
           active_mode: Database["public"]["Enums"]["app_mode"]
+          genel_enabled: boolean
           id: boolean
           updated_at: string
+          yerel_enabled: boolean
         }
         Insert: {
           active_mode?: Database["public"]["Enums"]["app_mode"]
+          genel_enabled?: boolean
           id?: boolean
           updated_at?: string
+          yerel_enabled?: boolean
         }
         Update: {
           active_mode?: Database["public"]["Enums"]["app_mode"]
+          genel_enabled?: boolean
           id?: boolean
           updated_at?: string
+          yerel_enabled?: boolean
         }
         Relationships: []
       }

@@ -336,9 +336,17 @@ const KpiCard = ({ icon, label, value, extra }: { icon: React.ReactNode; label: 
 );
 
 const AdminDashboard = () => {
-  const { mode: activeMode } = useAppMode();
+  const { mode: activeMode, yerelEnabled, genelEnabled } = useAppMode();
   const [viewMode, setViewMode] = useState<AppMode>(activeMode);
   useEffect(() => { setViewMode(activeMode); }, [activeMode]);
+  // Sadece "açık" olan modlar arasında geçiş yapılabilir.
+  // Aktif olmayan diğer mod kapalıysa, viewMode toggle'ı gizlenir.
+  const otherMode: AppMode = activeMode === "yerel" ? "genel" : "yerel";
+  const otherEnabled = otherMode === "yerel" ? yerelEnabled : genelEnabled;
+  // Diğer mod kapatıldıysa görünüm aktif moda geri dönsün
+  useEffect(() => {
+    if (!otherEnabled && viewMode !== activeMode) setViewMode(activeMode);
+  }, [otherEnabled, viewMode, activeMode]);
   const nav = [
     { to: "/admin", label: "Özet" },
     { to: "/admin/sandiklar", label: "Sandık Verileri" },
@@ -346,18 +354,24 @@ const AdminDashboard = () => {
   ];
   return (
     <AppShell title="Yönetici Paneli" nav={nav}>
-      <div className="mb-4 flex items-center gap-2 flex-wrap">
-        <span className="text-xs text-muted-foreground">Görüntüleme modu:</span>
-        <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as AppMode)}>
-          <TabsList className="h-8">
-            <TabsTrigger value="yerel" className="text-xs px-3">Yerel Seçim</TabsTrigger>
-            <TabsTrigger value="genel" className="text-xs px-3">Genel Seçim</TabsTrigger>
-          </TabsList>
-        </Tabs>
-        <Badge variant={viewMode === activeMode ? "secondary" : "outline"} className="text-[10px]">
-          {viewMode === activeMode ? `Aktif mod: ${modeLabel(activeMode)}` : `Geçmiş mod görüntüleniyor (aktif: ${modeLabel(activeMode)})`}
-        </Badge>
-      </div>
+      {otherEnabled ? (
+        <div className="mb-4 flex items-center gap-2 flex-wrap">
+          <span className="text-xs text-muted-foreground">Görüntüleme modu:</span>
+          <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as AppMode)}>
+            <TabsList className="h-8">
+              <TabsTrigger value="yerel" className="text-xs px-3">Yerel Seçim</TabsTrigger>
+              <TabsTrigger value="genel" className="text-xs px-3">Genel Seçim</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <Badge variant={viewMode === activeMode ? "secondary" : "outline"} className="text-[10px]">
+            {viewMode === activeMode ? `Aktif mod: ${modeLabel(activeMode)}` : `Geçmiş mod görüntüleniyor (aktif: ${modeLabel(activeMode)})`}
+          </Badge>
+        </div>
+      ) : (
+        <div className="mb-4">
+          <Badge variant="secondary" className="text-[10px]">Aktif mod: {modeLabel(activeMode)}</Badge>
+        </div>
+      )}
       <Routes>
         <Route index element={<Ozet viewMode={viewMode} />} />
         <Route path="sandiklar" element={<SandikListesi viewMode={viewMode} />} />

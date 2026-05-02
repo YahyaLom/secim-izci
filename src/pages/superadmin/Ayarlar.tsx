@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { useAppMode } from "@/hooks/useAppMode";
 import { AppMode, modeLabel } from "@/lib/secim";
@@ -14,11 +15,22 @@ const Ayarlar = () => {
   const { user } = useAuth();
   const [pwd, setPwd] = useState("");
   const [busy, setBusy] = useState(false);
-  const { mode, updateMode, loading: modeLoading } = useAppMode();
+  const { mode, yerelEnabled, genelEnabled, updateMode, updateEnabled, loading: modeLoading } = useAppMode();
   const [savingMode, setSavingMode] = useState(false);
+  const [togglingYerel, setTogglingYerel] = useState(false);
+  const [togglingGenel, setTogglingGenel] = useState(false);
 
   const switchMode = async (next: AppMode) => {
     if (next === mode) return;
+    // Aktif yapılacak mod açık değilse otomatik aç
+    if (next === "yerel" && !yerelEnabled) {
+      const e = await updateEnabled("yerel", true);
+      if (e) { toast.error(e.message); return; }
+    }
+    if (next === "genel" && !genelEnabled) {
+      const e = await updateEnabled("genel", true);
+      if (e) { toast.error(e.message); return; }
+    }
     if (!confirm(
       `Aktif mod '${modeLabel(next)}' olarak değiştirilecek. Tüm kullanıcıların arayüzü buna göre güncellenir. Diğer modun verileri silinmez. Onaylıyor musunuz?`
     )) return;
@@ -27,6 +39,19 @@ const Ayarlar = () => {
     setSavingMode(false);
     if (err) toast.error(err.message);
     else toast.success(`Aktif mod: ${modeLabel(next)}`);
+  };
+
+  const toggleEnabled = async (which: AppMode, next: boolean) => {
+    // Aktif modu kapatmaya izin verme
+    if (!next && which === mode) {
+      toast.error("Aktif modu kapatamazsınız. Önce diğer modu aktif yapın.");
+      return;
+    }
+    if (which === "yerel") setTogglingYerel(true); else setTogglingGenel(true);
+    const err = await updateEnabled(which, next);
+    if (which === "yerel") setTogglingYerel(false); else setTogglingGenel(false);
+    if (err) toast.error(err.message);
+    else toast.success(`${modeLabel(which)} ${next ? "açıldı" : "kapatıldı"}`);
   };
 
   const change = async () => {
@@ -47,52 +72,40 @@ const Ayarlar = () => {
 
       <Card>
         <CardHeader>
-          <CardTitle>Sistem Modu</CardTitle>
+          <CardTitle>Seçim Modları</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Aktif mod tüm kullanıcıların arayüzünü etkiler. Yerel modda il/ilçe belediye ve meclis seçimleri,
-            Genel modda yalnızca cumhurbaşkanlığı seçimi gösterilir. Mod değiştirildiğinde önceki modun verileri silinmez.
+            Her modu ayrı ayrı açıp kapatabilirsiniz. <strong>Aktif mod</strong> müşahit ve okul yönetici sayfalarında
+            görünen tek moddur. Diğer mod açıksa, yöneticiler admin panelinde geçmiş verilere ulaşabilir.
+            Bir mod kapalıysa admin panelinde de o moda erişim gizlenir. Veriler silinmez.
           </p>
         </CardHeader>
         <CardContent>
           {modeLoading ? (
             <p className="text-sm text-muted-foreground">Yükleniyor...</p>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button
-                type="button"
-                disabled={savingMode}
-                onClick={() => switchMode("yerel")}
-                className={`text-left p-4 rounded-lg border-2 transition ${
-                  mode === "yerel"
-                    ? "border-primary bg-primary/5"
-                    : "border-border hover:border-primary/40"
-                }`}
-              >
-                <div className="flex items-center gap-2 mb-1">
-                  <Landmark className="w-5 h-5" />
-                  <span className="font-semibold">Yerel Seçim</span>
-                  {mode === "yerel" && <span className="ml-auto text-xs bg-primary text-primary-foreground rounded px-2 py-0.5">Aktif</span>}
-                </div>
-                <p className="text-xs text-muted-foreground">İl Belediye, İlçe Belediye, Meclis</p>
-              </button>
-
-              <button
-                type="button"
-                disabled={savingMode}
-                onClick={() => switchMode("genel")}
-                className={`text-left p-4 rounded-lg border-2 transition ${
-                  mode === "genel"
-                    ? "border-primary bg-primary/5"
-                    : "border-border hover:border-primary/40"
-                }`}
-              >
-                <div className="flex items-center gap-2 mb-1">
-                  <Vote className="w-5 h-5" />
-                  <span className="font-semibold">Genel Seçim</span>
-                  {mode === "genel" && <span className="ml-auto text-xs bg-primary text-primary-foreground rounded px-2 py-0.5">Aktif</span>}
-                </div>
-                <p className="text-xs text-muted-foreground">Cumhurbaşkanlığı</p>
-              </button>
+            <div className="space-y-3">
+              <ModeRow
+                icon={<Landmark className="w-5 h-5" />}
+                title="Yerel Seçim"
+                desc="İl Belediye, İlçe Belediye, Meclis"
+                enabled={yerelEnabled}
+                isActive={mode === "yerel"}
+                onToggle={(v) => toggleEnabled("yerel", v)}
+                onMakeActive={() => switchMode("yerel")}
+                toggling={togglingYerel}
+                savingMode={savingMode}
+              />
+              <ModeRow
+                icon={<Vote className="w-5 h-5" />}
+                title="Genel Seçim"
+                desc="Cumhurbaşkanlığı"
+                enabled={genelEnabled}
+                isActive={mode === "genel"}
+                onToggle={(v) => toggleEnabled("genel", v)}
+                onMakeActive={() => switchMode("genel")}
+                toggling={togglingGenel}
+                savingMode={savingMode}
+              />
             </div>
           )}
         </CardContent>
@@ -108,4 +121,36 @@ const Ayarlar = () => {
     </div>
   );
 };
+
+const ModeRow = ({
+  icon, title, desc, enabled, isActive, onToggle, onMakeActive, toggling, savingMode,
+}: {
+  icon: React.ReactNode; title: string; desc: string;
+  enabled: boolean; isActive: boolean;
+  onToggle: (v: boolean) => void; onMakeActive: () => void;
+  toggling: boolean; savingMode: boolean;
+}) => (
+  <div className={`p-4 rounded-lg border-2 transition ${isActive ? "border-primary bg-primary/5" : "border-border"}`}>
+    <div className="flex items-center gap-3">
+      {icon}
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="font-semibold">{title}</span>
+          {isActive && <span className="text-[10px] bg-primary text-primary-foreground rounded px-2 py-0.5">AKTİF MOD</span>}
+          {!enabled && <span className="text-[10px] bg-muted text-muted-foreground rounded px-2 py-0.5">KAPALI</span>}
+        </div>
+        <p className="text-xs text-muted-foreground mt-0.5">{desc}</p>
+      </div>
+      <div className="flex items-center gap-2">
+        <Switch checked={enabled} disabled={toggling || isActive} onCheckedChange={onToggle} />
+      </div>
+    </div>
+    {!isActive && enabled && (
+      <Button size="sm" variant="outline" className="mt-3" disabled={savingMode} onClick={onMakeActive}>
+        Aktif moda al
+      </Button>
+    )}
+  </div>
+);
+
 export default Ayarlar;
