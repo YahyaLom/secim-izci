@@ -376,6 +376,7 @@ const Kullanicilar = () => {
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="admin">Admin (Salt Görüntüleme)</SelectItem>
+                    <SelectItem value="il_admin">İl Admini (Belirli İller)</SelectItem>
                     <SelectItem value="musahit">Müşahit (Tek Sandık)</SelectItem>
                     <SelectItem value="musahit_yonetici">Müşahit Yöneticisi (Okul)</SelectItem>
                   </SelectContent>
