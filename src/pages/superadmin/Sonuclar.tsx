@@ -213,15 +213,21 @@ const SandikListesi = () => {
 const SandikDuzenle = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { mode } = useAppMode();
+  const turler = useMemo(() => turleriForMode(mode), [mode]);
   const [sandik, setSandik] = useState<Sandik | null>(null);
   const [il, setIl] = useState<Il | null>(null);
   const [ilce, setIlce] = useState<Ilce | null>(null);
   const [partiler, setPartiler] = useState<Parti[]>([]);
   const [kapsam, setKapsam] = useState<KapsamRow[]>([]);
-  const [step, setStep] = useState<SecimTuru>("il_belediye");
+  const [adayDs, setAdayDs] = useState<{ adaylar: any[]; ittifaklar: any[]; adayPartileri: any[] }>({ adaylar: [], ittifaklar: [], adayPartileri: [] });
+  const [step, setStep] = useState<SecimTuru>(turler[0]);
+  useEffect(() => { setStep(turler[0]); }, [turler]);
   type FormState = { sonucId: string | null; kullanilan_oy: number; gecersiz_oy: number; oylar: Record<string, number> };
   const empty = (): FormState => ({ sonucId: null, kullanilan_oy: 0, gecersiz_oy: 0, oylar: {} });
-  const [forms, setForms] = useState<Partial<Record<SecimTuru, FormState>>>({ il_belediye: empty(), ilce_belediye: empty(), meclis: empty() });
+  const [forms, setForms] = useState<Partial<Record<SecimTuru, FormState>>>({
+    il_belediye: empty(), ilce_belediye: empty(), meclis: empty(), cumhurbaskanligi: empty(),
+  });
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -240,36 +246,58 @@ const SandikDuzenle = () => {
         supabase.from("sandik_sonuclari").select("*").eq("sandik_id", id),
         supabase.from("parti_oylari").select("*").eq("sandik_id", id),
       ]);
+      const adayD = await loadAdayDataset();
+      const { data: aoy } = await supabase.from("aday_oylari").select("*").eq("sandik_id", id);
+      setAdayDs(adayD);
       setPartiler((pa ?? []) as any);
       setKapsam((kp ?? []) as any);
-      const next: Partial<Record<SecimTuru, FormState>> = { il_belediye: empty(), ilce_belediye: empty(), meclis: empty() };
+      const next: Partial<Record<SecimTuru, FormState>> = {
+        il_belediye: empty(), ilce_belediye: empty(), meclis: empty(), cumhurbaskanligi: empty(),
+      };
       for (const t of SECIM_TURLERI) {
         const oy: Record<string, number> = {};
-        (pa ?? []).forEach((p: any) => { oy[p.id] = 0; });
+        if (t.value === "cumhurbaskanligi") {
+          adayD.adaylar.filter((a) => a.secim_turu === "cumhurbaskanligi").forEach((a) => { oy[a.id] = 0; });
+        } else {
+          (pa ?? []).forEach((p: any) => { oy[p.id] = 0; });
+        }
         const son = (sons ?? []).find((x: any) => x.secim_turu === t.value);
         if (son) { next[t.value].sonucId = son.id; next[t.value].kullanilan_oy = son.kullanilan_oy; next[t.value].gecersiz_oy = son.gecersiz_oy; }
-        (ovs ?? []).filter((x: any) => x.secim_turu === t.value).forEach((x: any) => { oy[x.parti_id] = x.oy_sayisi; });
+        if (t.value === "cumhurbaskanligi") {
+          (aoy ?? []).forEach((x: any) => { oy[x.aday_id] = x.oy_sayisi; });
+        } else {
+          (ovs ?? []).filter((x: any) => x.secim_turu === t.value).forEach((x: any) => { oy[x.parti_id] = x.oy_sayisi; });
+        }
         next[t.value].oylar = oy;
       }
       setForms(next);
     })();
   }, [id]);
 
-  const aktifPartiler = useMemo(() => {
+  const aktifVotables = useMemo<VotableItem[]>(() => {
+    if (step === "cumhurbaskanligi") {
+      return votablesForSandik("cumhurbaskanligi", {
+        partiler, kapsam,
+        adaylar: adayDs.adaylar, ittifaklar: adayDs.ittifaklar, adayPartileri: adayDs.adayPartileri,
+        il_id: il?.id ?? null, ilce_id: ilce?.id ?? null,
+      });
+    }
     if (!il || !ilce) return [];
-    return partilerForSandik(partiler, kapsam, step, il.id, ilce.id);
-  }, [partiler, kapsam, step, il, ilce]);
+    return partilerForSandik(partiler, kapsam, step, il.id, ilce.id).map((p: any) => ({
+      id: p.id, kind: "parti", ad: p.ad, kisaltma: p.kisaltma, renk: p.renk, logo_url: p.logo_url,
+    }));
+  }, [partiler, kapsam, step, il, ilce, adayDs]);
 
-  const f = forms[step];
+  const f = forms[step] ?? empty();
   const setF = (patch: Partial<FormState>) => setForms((prev) => ({ ...prev, [step]: { ...prev[step], ...patch } }));
 
-  const tParti = useMemo(() => aktifPartiler.reduce((a, p) => a + (f.oylar[p.id] ?? 0), 0), [aktifPartiler, f.oylar]);
+  const tParti = useMemo(() => aktifVotables.reduce((a, p) => a + (f.oylar[p.id] ?? 0), 0), [aktifVotables, f.oylar]);
   const hata = tParti + f.gecersiz_oy > f.kullanilan_oy;
   const tsHata = !!sandik && sandik.toplam_secmen > 0 && f.kullanilan_oy > sandik.toplam_secmen;
 
   const save = async () => {
     if (!sandik) return;
-    if (hata) return toast.error("Parti oyları + geçersiz oy, kullanılan oydan büyük olamaz.");
+    if (hata) return toast.error("Oy toplamı + geçersiz oy, kullanılan oydan büyük olamaz.");
     if (tsHata) return toast.error(`Kullanılan oy, toplam seçmen sayısını (${sandik.toplam_secmen}) geçemez.`);
     setBusy(true);
     let sId = f.sonucId;
@@ -286,12 +314,9 @@ const SandikDuzenle = () => {
       }).eq("id", sId);
       if (error) { setBusy(false); return toast.error(error.message); }
     }
-    for (const p of aktifPartiler) {
+    for (const p of aktifVotables) {
       const v = f.oylar[p.id] ?? 0;
-      const { data: existing } = await supabase.from("parti_oylari")
-        .select("id").eq("sandik_id", sandik.id).eq("parti_id", p.id).eq("secim_turu", step).maybeSingle();
-      if (existing) await supabase.from("parti_oylari").update({ oy_sayisi: v }).eq("id", existing.id);
-      else await supabase.from("parti_oylari").insert({ sandik_id: sandik.id, parti_id: p.id, oy_sayisi: v, secim_turu: step });
+      await upsertOy(sandik.id, step, p.id, v);
     }
     setBusy(false);
     toast.success(`${secimKisa(step)} kaydedildi`);
@@ -309,8 +334,8 @@ const SandikDuzenle = () => {
         </CardHeader>
         <CardContent className="space-y-4">
           <Tabs value={step} onValueChange={(v) => setStep(v as SecimTuru)}>
-            <TabsList className="grid w-full grid-cols-3 h-auto">
-              {SECIM_TURLERI.map((t) => (
+            <TabsList className="grid w-full h-auto" style={{ gridTemplateColumns: `repeat(${turler.length}, minmax(0, 1fr))` }}>
+              {SECIM_TURLERI.filter((t) => turler.includes(t.value)).map((t) => (
                 <TabsTrigger key={t.value} value={t.value} className="text-xs sm:text-sm py-2">{t.kisa}</TabsTrigger>
               ))}
             </TabsList>
@@ -323,14 +348,17 @@ const SandikDuzenle = () => {
           <div><Label>Geçersiz Oy ({secimKisa(step)})</Label><NumberInput value={f.gecersiz_oy} onChange={(v) => setF({ gecersiz_oy: v })} /></div>
           <div className="space-y-2">
             <Label>Parti / Aday Oyları — {secimKisa(step)}</Label>
-            {aktifPartiler.length === 0 ? (
+            {aktifVotables.length === 0 ? (
               <p className="text-sm text-muted-foreground">Bu seçim türü için bu bölgede tanımlı parti/aday yok.</p>
-            ) : aktifPartiler.map((p) => (
+            ) : aktifVotables.map((p) => (
               <div key={p.id} className="flex items-center gap-2">
                 <span className="w-9 h-9 rounded flex items-center justify-center text-xs font-bold text-white overflow-hidden shrink-0" style={{ backgroundColor: p.logo_url ? "hsl(var(--muted))" : (p.renk || "#3b82f6") }}>
                   {p.logo_url ? <img src={p.logo_url} alt={p.ad} className="w-full h-full object-contain" /> : (p.kisaltma || p.ad).slice(0, 3).toUpperCase()}
                 </span>
-                <span className="flex-1 text-sm truncate">{p.ad}</span>
+                <span className="flex-1 text-sm truncate">
+                  {p.ad}
+                  {p.ittifak_ad && <span className="text-xs text-muted-foreground ml-2">· {p.ittifak_ad}</span>}
+                </span>
                 <NumberInput className="w-28" value={f.oylar[p.id] ?? 0} onChange={(v) => setF({ oylar: { ...f.oylar, [p.id]: v } })} />
               </div>
             ))}
