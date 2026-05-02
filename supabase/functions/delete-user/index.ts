@@ -28,6 +28,13 @@ Deno.serve(async (req) => {
     const { target_user_id } = await req.json();
     if (!target_user_id) throw new Error("Eksik kullanıcı");
 
+    // Pre-clean assignment tables (no FK cascade)
+    await admin.from("il_admin_iller").delete().eq("user_id", target_user_id);
+    await admin.from("musahit_sandik").delete().eq("user_id", target_user_id);
+    await admin.from("musahit_yonetici_okul").delete().eq("user_id", target_user_id);
+    await admin.from("user_roles").delete().eq("user_id", target_user_id);
+    await admin.from("profiles").delete().eq("user_id", target_user_id);
+
     const { error } = await admin.auth.admin.deleteUser(target_user_id);
     if (error) throw error;
 
