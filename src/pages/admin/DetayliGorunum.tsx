@@ -42,7 +42,7 @@ const matchKey = (s: string) => {
   return ALIAS[n] ?? n;
 };
 
-const DetayliGorunum = ({ viewMode = "yerel" }: { viewMode?: AppMode }) => {
+const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { viewMode?: AppMode; hideNationalStrip?: boolean }) => {
   const { ilIds: allowedIlIds, isIlAdmin } = useIlAdminIller();
   const [iller, setIller] = useState<Il[]>([]);
   const [ilceler, setIlceler] = useState<Ilce[]>([]);
@@ -370,24 +370,37 @@ const DetayliGorunum = ({ viewMode = "yerel" }: { viewMode?: AppMode }) => {
   return (
     <div className="space-y-4">
       {/* Header & seçim türü */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Detaylı Görünüm</h1>
-          <p className="text-sm text-muted-foreground">
-            Türkiye geneli canlı sonuç haritası
-            {isIlAdmin && <span className="ml-2 text-xs">· Yetkili olduğunuz iller: <strong>{iller.filter((i) => allowedIlIds.has(i.id)).map((i) => i.ad).join(", ") || "—"}</strong></span>}
-          </p>
+      {!hideNationalStrip ? (
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Detaylı Görünüm</h1>
+            <p className="text-sm text-muted-foreground">
+              Türkiye geneli canlı sonuç haritası
+              {isIlAdmin && <span className="ml-2 text-xs">· Yetkili olduğunuz iller: <strong>{iller.filter((i) => allowedIlIds.has(i.id)).map((i) => i.ad).join(", ") || "—"}</strong></span>}
+            </p>
+          </div>
+          <Tabs value={secim} onValueChange={(v) => setSecim(v as SecimTuru)}>
+            <TabsList>
+              {SECIM_TURLERI.filter((t) => turler.includes(t.value)).map((t) => (
+                <TabsTrigger key={t.value} value={t.value}>{t.kisa}</TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
         </div>
-        <Tabs value={secim} onValueChange={(v) => setSecim(v as SecimTuru)}>
-          <TabsList>
-            {SECIM_TURLERI.filter((t) => turler.includes(t.value)).map((t) => (
-              <TabsTrigger key={t.value} value={t.value}>{t.kisa}</TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-      </div>
+      ) : (
+        <div className="flex items-center justify-end">
+          <Tabs value={secim} onValueChange={(v) => setSecim(v as SecimTuru)}>
+            <TabsList>
+              {SECIM_TURLERI.filter((t) => turler.includes(t.value)).map((t) => (
+                <TabsTrigger key={t.value} value={t.value}>{t.kisa}</TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        </div>
+      )}
 
-      {/* Ulusal şerit — her zaman görünür */}
+      {/* Ulusal şerit — her zaman görünür (kıyaslamada gizlenir) */}
+      {!hideNationalStrip && (
       <Card className="overflow-hidden border-primary/20 bg-gradient-to-br from-primary/5 via-background to-accent/5">
         <CardContent className="pt-5 pb-5 space-y-4">
           <div className="grid gap-3 grid-cols-2 lg:grid-cols-5">
@@ -424,10 +437,11 @@ const DetayliGorunum = ({ viewMode = "yerel" }: { viewMode?: AppMode }) => {
           )}
         </CardContent>
       </Card>
+      )}
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className={hideNationalStrip ? "grid gap-4" : "grid gap-4 lg:grid-cols-3"}>
         {/* Harita */}
-        <Card className="lg:col-span-2 overflow-hidden">
+        <Card className={hideNationalStrip ? "overflow-hidden" : "lg:col-span-2 overflow-hidden"}>
           <CardHeader className="pb-2 flex-row items-center justify-between">
             <div>
               <CardTitle className="text-base flex items-center gap-2">
