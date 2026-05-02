@@ -265,6 +265,11 @@ const DetayliGorunum = ({ viewMode = "yerel" }: { viewMode?: AppMode }) => {
 
   const seciliIl = useMemo(() => iller.find((i) => i.id === seciliIlId) ?? null, [iller, seciliIlId]);
 
+  // İl admini güvenliği: izinli olmayan bir il seçildiyse temizle
+  useEffect(() => {
+    if (isIlAdmin && seciliIlId && !allowedIlIds.has(seciliIlId)) setSeciliIlId(null);
+  }, [isIlAdmin, seciliIlId, allowedIlIds]);
+
   // Seçilen il için ilçe geojson yükle
   useEffect(() => {
     if (!seciliIl) { setIlceGeo(null); return; }
