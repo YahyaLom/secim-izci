@@ -11,7 +11,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Pencil, Plus, Trash2, Upload, ImageIcon, Globe, MapPin } from "lucide-react";
-import { SECIM_TURLERI, SecimTuru, secimKisa, KapsamRow } from "@/lib/secim";
+import { SECIM_TURLERI, YEREL_TURLERI, SecimTuru, secimKisa, KapsamRow } from "@/lib/secim";
+
+const PARTI_TURLERI = SECIM_TURLERI.filter((t) => YEREL_TURLERI.includes(t.value));
 
 interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; logo_url: string | null; }
 interface Il { id: string; ad: string; }
@@ -230,8 +232,9 @@ const KapsamDialog = ({ parti, rows, iller, ilceler, onClose }: {
     // strategy: delete all rows for parti, re-insert from state
     await supabase.from("parti_secim_kapsam").delete().eq("parti_id", parti.id);
     const inserts: any[] = [];
-    for (const t of SECIM_TURLERI) {
+    for (const t of PARTI_TURLERI) {
       const s = state[t.value];
+      if (!s) continue;
       if (s.allTurkey) {
         inserts.push({ parti_id: parti.id, secim_turu: t.value, il_id: null, ilce_id: null });
       } else {
@@ -271,7 +274,7 @@ const KapsamDialog = ({ parti, rows, iller, ilceler, onClose }: {
         </DialogHeader>
         <Tabs value={tab} onValueChange={(v) => setTab(v as SecimTuru)} className="flex-1 flex flex-col min-h-0">
           <TabsList className="grid w-full grid-cols-3 h-auto">
-            {SECIM_TURLERI.map((t) => (
+            {PARTI_TURLERI.map((t) => (
               <TabsTrigger key={t.value} value={t.value} className="text-xs sm:text-sm py-2">{t.kisa}</TabsTrigger>
             ))}
           </TabsList>
