@@ -508,7 +508,7 @@ const DetayliGorunum = ({ viewMode = "yerel" }: { viewMode?: AppMode }) => {
                 {/* Lejant */}
                 <div className="flex flex-wrap items-center gap-3 mt-3 px-1">
                   <span className="text-xs text-muted-foreground">Önde gelen parti:</span>
-                  {partiler.slice(0, 8).map((p) => {
+                  {effectivePartiler.slice(0, 8).map((p) => {
                     const has = Object.values(ilSonucMap).some((v) => v.winner?.id === p.id);
                     if (!has) return null;
                     return (
@@ -598,7 +598,7 @@ const DetayliGorunum = ({ viewMode = "yerel" }: { viewMode?: AppMode }) => {
                 )}
                 <div className="flex flex-wrap items-center gap-3 mt-3 px-1">
                   <span className="text-xs text-muted-foreground">Önde gelen parti:</span>
-                  {partiler.map((p) => {
+                  {effectivePartiler.map((p) => {
                     const has = seciliIlIlceler.some((r) => r.winner?.id === p.id);
                     if (!has) return null;
                     return (
