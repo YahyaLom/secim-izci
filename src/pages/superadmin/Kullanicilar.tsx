@@ -479,6 +479,32 @@ const Kullanicilar = () => {
                   <p className="text-xs text-muted-foreground">{form.okul_ids.length} okul seçildi.</p>
                 </div>
               )}
+
+              {form.role === "il_admin" && (
+                <div className="space-y-2 border-t pt-3">
+                  <Label className="text-sm font-semibold">Atanacak İl(ler)</Label>
+                  <p className="text-xs text-muted-foreground">İl admini, Türkiye geneli özet ve haritayı görür; ancak sadece atanan illerin detaylarına erişebilir.</p>
+                  <div className="relative">
+                    <Search className="w-4 h-4 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                    <Input className="pl-8" placeholder="İl ara..." value={form.ilSearch} onChange={(e) => setForm({ ...form, ilSearch: e.target.value })} />
+                  </div>
+                  <div className="border rounded-lg max-h-56 overflow-y-auto divide-y">
+                    {iller.filter((i) => !form.ilSearch || i.ad.toLocaleLowerCase("tr").includes(form.ilSearch.toLocaleLowerCase("tr"))).map((i) => {
+                      const checked = form.il_ids.includes(i.id);
+                      return (
+                        <label key={i.id} className="flex items-center gap-2 p-2 cursor-pointer hover:bg-muted text-sm">
+                          <Checkbox checked={checked} onCheckedChange={(v) => {
+                            const ids = v ? [...form.il_ids, i.id] : form.il_ids.filter((x) => x !== i.id);
+                            setForm({ ...form, il_ids: ids });
+                          }} />
+                          <span className="flex-1 truncate">{i.ad}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <p className="text-xs text-muted-foreground">{form.il_ids.length} il seçildi.</p>
+                </div>
+              )}
             </div>
             <DialogFooter><Button onClick={create}>Oluştur</Button></DialogFooter>
           </DialogContent>
@@ -486,10 +512,11 @@ const Kullanicilar = () => {
       </div>
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
-        <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 max-w-3xl h-auto">
+        <TabsList className="grid w-full grid-cols-2 sm:grid-cols-5 max-w-4xl h-auto">
           <TabsTrigger value="musahit" className="text-xs sm:text-sm py-2">Müşahitler ({musahitList.length})</TabsTrigger>
           <TabsTrigger value="yonetici" className="text-xs sm:text-sm py-2">Yöneticiler ({yoneticiList.length})</TabsTrigger>
           <TabsTrigger value="admin" className="text-xs sm:text-sm py-2">Adminler ({adminList.length})</TabsTrigger>
+          <TabsTrigger value="il_admin" className="text-xs sm:text-sm py-2">İl Adminleri ({ilAdminList.length})</TabsTrigger>
           <TabsTrigger value="atamalar" className="text-xs sm:text-sm py-2">Atamalar</TabsTrigger>
         </TabsList>
         <TabsContent value="musahit" className="space-y-3 mt-4">
@@ -506,6 +533,11 @@ const Kullanicilar = () => {
           {adminList.length === 0 ? (
             <Card><CardContent className="py-10 text-center text-muted-foreground">Henüz admin yok.</CardContent></Card>
           ) : adminList.map(renderUserCard)}
+        </TabsContent>
+        <TabsContent value="il_admin" className="space-y-3 mt-4">
+          {ilAdminList.length === 0 ? (
+            <Card><CardContent className="py-10 text-center text-muted-foreground">Henüz il admini yok.</CardContent></Card>
+          ) : ilAdminList.map(renderUserCard)}
         </TabsContent>
         <TabsContent value="atamalar" className="mt-4 space-y-4">
           <SandikAtamalarView
