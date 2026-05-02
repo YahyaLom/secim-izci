@@ -423,6 +423,33 @@ const DetayliGorunum = () => {
                       />
                     );
                   })}
+                  {/* İl isimleri */}
+                  {mapPaths.map((p: any, idx: number) => {
+                    if (!p.centroid || !isFinite(p.centroid[0])) return null;
+                    const label = p.il?.ad ?? p.name ?? "";
+                    if (!label) return null;
+                    return (
+                      <text
+                        key={`lbl-${idx}`}
+                        x={p.centroid[0]}
+                        y={p.centroid[1]}
+                        textAnchor="middle"
+                        dominantBaseline="middle"
+                        className="pointer-events-none select-none"
+                        style={{
+                          fontSize: 8,
+                          fontWeight: 600,
+                          fill: "hsl(var(--foreground))",
+                          paintOrder: "stroke",
+                          stroke: "hsl(var(--background))",
+                          strokeWidth: 2,
+                          strokeLinejoin: "round",
+                        }}
+                      >
+                        {label}
+                      </text>
+                    );
+                  })}
                 </svg>
                 {/* Hover tooltip card */}
                 {hoverIlId && hoverIl && (
@@ -483,6 +510,33 @@ const DetayliGorunum = () => {
                         onMouseLeave={() => setHoverIlceId(null)}
                         onClick={() => p.ilce && setSeciliIlceId(p.ilce.id === seciliIlceId ? null : p.ilce.id)}
                       />
+                    );
+                  })}
+                  {/* İlçe isimleri */}
+                  {ilceMapPaths.map((p) => {
+                    if (!p.centroid || !isFinite(p.centroid[0])) return null;
+                    const label = p.ilce?.ad ?? p.name ?? "";
+                    if (!label) return null;
+                    return (
+                      <text
+                        key={`ilce-lbl-${p.idx}`}
+                        x={p.centroid[0]}
+                        y={p.centroid[1]}
+                        textAnchor="middle"
+                        dominantBaseline="middle"
+                        className="pointer-events-none select-none"
+                        style={{
+                          fontSize: 9,
+                          fontWeight: 600,
+                          fill: "hsl(var(--foreground))",
+                          paintOrder: "stroke",
+                          stroke: "hsl(var(--background))",
+                          strokeWidth: 2.2,
+                          strokeLinejoin: "round",
+                        }}
+                      >
+                        {label}
+                      </text>
                     );
                   })}
                 </svg>
