@@ -274,7 +274,7 @@ const KapsamDialog = ({ parti, rows, iller, ilceler, onClose }: {
           <p className="text-xs text-muted-foreground">Her seçim türü için ayrı belirleyin. "Tüm Türkiye" açıksa il/ilçe seçimi göz ardı edilir.</p>
         </DialogHeader>
         <Tabs value={tab} onValueChange={(v) => setTab(v as SecimTuru)} className="flex-1 flex flex-col min-h-0">
-          <TabsList className="grid w-full grid-cols-3 h-auto">
+          <TabsList className="grid w-full h-auto" style={{ gridTemplateColumns: `repeat(${PARTI_TURLERI.length}, minmax(0, 1fr))` }}>
             {PARTI_TURLERI.map((t) => (
               <TabsTrigger key={t.value} value={t.value} className="text-xs sm:text-sm py-2">{t.kisa}</TabsTrigger>
             ))}
