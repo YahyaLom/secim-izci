@@ -11,7 +11,10 @@ export const SECIM_TURLERI: { value: SecimTuru; label: string; kisa: string }[] 
 ];
 
 export const YEREL_TURLERI: SecimTuru[] = ["il_belediye", "ilce_belediye", "meclis"];
-export const GENEL_TURLERI: SecimTuru[] = ["cumhurbaskanligi"];
+export const GENEL_TURLERI: SecimTuru[] = ["cumhurbaskanligi", "milletvekili"];
+
+/** Parti oyu girilen seçim türleri (cumhurbaşkanlığı aday oyudur, dışarıda kalır). */
+export const PARTI_OYU_TURLERI: SecimTuru[] = ["il_belediye", "ilce_belediye", "meclis", "milletvekili"];
 
 export const turleriForMode = (mode: AppMode): SecimTuru[] =>
   mode === "genel" ? GENEL_TURLERI : YEREL_TURLERI;
