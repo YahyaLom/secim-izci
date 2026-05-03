@@ -145,3 +145,75 @@ export const loadAdayDataset = async () => {
 };
 
 export { YEREL_TURLERI };
+
+// =============================================================================
+//  İttifak gruplama (milletvekili sonuçları için)
+// =============================================================================
+
+export interface IttifakGroupRow {
+  /** Pseudo id: "ittifak:<id>" veya "parti:<id>" (ittifaksız partiler) */
+  id: string;
+  kind: "ittifak" | "parti";
+  /** Görüntülenen ad (ittifak adı veya parti adı) */
+  ad: string;
+  kisaltma: string | null;
+  renk: string;
+  /** Toplam oy (ittifak ise alt partilerin toplamı) */
+  oy: number;
+  /** Toplam geçerli oya göre yüzde */
+  oran: number;
+  /** İttifak ise içindeki partiler (zaten oy sırasına göre) */
+  alt: { id: string; ad: string; kisaltma: string | null; renk: string; oy: number; oran: number }[];
+}
+
+/**
+ * Parti oylarını ittifaklara göre grupla.
+ * `partiler`: tüm parti tanımları (renk + ittifak_id ile). `oySumsByParti`: parti_id → oy.
+ * `ittifaklar`: ittifak listesi.
+ * Geriye, ittifak/parti karışık, oya göre azalan sıralı grup listesi döner.
+ */
+export const groupByIttifak = (
+  partiler: { id: string; ad: string; kisaltma: string | null; renk: string | null; ittifak_id?: string | null }[],
+  ittifaklar: { id: string; ad: string; kisaltma: string | null; renk: string | null }[],
+  oySumsByParti: Record<string, number>,
+): IttifakGroupRow[] => {
+  const toplamGecerli = Object.values(oySumsByParti).reduce((a, b) => a + b, 0);
+  const ittifakById = Object.fromEntries(ittifaklar.map((i) => [i.id, i]));
+  const groups: Record<string, IttifakGroupRow> = {};
+
+  partiler.forEach((p) => {
+    const oy = oySumsByParti[p.id] ?? 0;
+    if (oy <= 0) return;
+    const oran = toplamGecerli > 0 ? (oy / toplamGecerli) * 100 : 0;
+    const it = p.ittifak_id ? ittifakById[p.ittifak_id] : null;
+    if (it) {
+      const key = `ittifak:${it.id}`;
+      if (!groups[key]) {
+        groups[key] = {
+          id: key, kind: "ittifak", ad: it.ad, kisaltma: it.kisaltma,
+          renk: it.renk || "#3b82f6", oy: 0, oran: 0, alt: [],
+        };
+      }
+      groups[key].oy += oy;
+      groups[key].alt.push({
+        id: p.id, ad: p.ad, kisaltma: p.kisaltma, renk: p.renk || "#888", oy, oran,
+      });
+    } else {
+      const key = `parti:${p.id}`;
+      groups[key] = {
+        id: key, kind: "parti", ad: p.ad, kisaltma: p.kisaltma,
+        renk: p.renk || "#3b82f6", oy, oran, alt: [],
+      };
+    }
+  });
+
+  // İttifak yüzdesini ve alt partilerini sırala
+  Object.values(groups).forEach((g) => {
+    if (g.kind === "ittifak") {
+      g.oran = toplamGecerli > 0 ? (g.oy / toplamGecerli) * 100 : 0;
+      g.alt.sort((a, b) => b.oy - a.oy);
+    }
+  });
+
+  return Object.values(groups).sort((a, b) => b.oy - a.oy);
+};
