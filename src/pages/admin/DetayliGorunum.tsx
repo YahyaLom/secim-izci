@@ -849,6 +849,75 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
                 <p>Geçersiz: <strong className="text-foreground">{seciliIlAgg.gecersiz.toLocaleString("tr")}</strong></p>
               </div>
             )}
+
+            {/* ===== Koltuk dağılımı kartı ===== */}
+            {secim === "meclis" && meclisAgg && (
+              <div className="border-t pt-3 mt-3 space-y-2">
+                <div className="flex items-center gap-2 text-xs font-semibold">
+                  <Trophy className="w-3.5 h-3.5 text-primary" /> Meclis Dağılımı — {meclisAgg.title}
+                </div>
+                {meclisAgg.yok ? (
+                  <p className="text-xs text-muted-foreground">Bu bölge için meclis kapasitesi tanımlı değil. Süperadmin → Coğrafya menüsünden ekleyebilirsiniz.</p>
+                ) : (
+                  <>
+                    <p className="text-[11px] text-muted-foreground">
+                      Toplam {meclisAgg.kap?.toplam_uye} üye · Kontenjan {meclisAgg.res!.kontenjan} · D'Hondt {meclisAgg.res!.dhondtKoltuk} · Baraj %10
+                    </p>
+                    {meclisAgg.ranking.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">Henüz veri yok.</p>
+                    ) : meclisAgg.ranking.map((r, idx) => (
+                      <div key={r.parti.id} className="flex items-center gap-2 text-sm">
+                        <span className="w-5 text-xs font-semibold text-muted-foreground">{idx + 1}</span>
+                        <span className="w-3 h-3 rounded shrink-0" style={{ backgroundColor: r.parti.renk || "#888" }} />
+                        <span className="font-medium flex-1 truncate">{r.parti.kisaltma || r.parti.ad}</span>
+                        <Badge variant="secondary" className="tabular-nums text-xs">{r.koltuk} üye</Badge>
+                      </div>
+                    ))}
+                  </>
+                )}
+              </div>
+            )}
+
+            {secim === "milletvekili" && (seciliIl ? ilVekilDagilim : turkiyeVekilDagilim) && (
+              <div className="border-t pt-3 mt-3 space-y-2">
+                <div className="flex items-center gap-2 text-xs font-semibold">
+                  <Trophy className="w-3.5 h-3.5 text-primary" /> Milletvekili Dağılımı — {seciliIl ? seciliIl.ad : "Türkiye Geneli"}
+                </div>
+                {seciliIl ? (
+                  ilVekilDagilim!.yok ? (
+                    <p className="text-xs text-muted-foreground">Bu il için milletvekili sayısı tanımlı değil. Süperadmin → Coğrafya'dan ayarlayın.</p>
+                  ) : (
+                    <>
+                      <p className="text-[11px] text-muted-foreground">Toplam {ilVekilDagilim!.toplam} vekil · Baraj %7 (ittifak dahil)</p>
+                      {ilVekilDagilim!.ranking.length === 0 ? (
+                        <p className="text-xs text-muted-foreground">Barajı geçen parti yok veya veri girilmemiş.</p>
+                      ) : ilVekilDagilim!.ranking.map((r, idx) => (
+                        <div key={r.parti.id} className="flex items-center gap-2 text-sm">
+                          <span className="w-5 text-xs font-semibold text-muted-foreground">{idx + 1}</span>
+                          <span className="w-3 h-3 rounded shrink-0" style={{ backgroundColor: r.parti.renk || "#888" }} />
+                          <span className="font-medium flex-1 truncate">{r.parti.kisaltma || r.parti.ad}</span>
+                          <Badge variant="secondary" className="tabular-nums text-xs">{r.koltuk} vekil</Badge>
+                        </div>
+                      ))}
+                    </>
+                  )
+                ) : (
+                  <>
+                    <p className="text-[11px] text-muted-foreground">Toplam {turkiyeVekilDagilim!.toplamVekil} vekil · Baraj %7 (ittifak dahil)</p>
+                    {turkiyeVekilDagilim!.ranking.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">Henüz veri yok.</p>
+                    ) : turkiyeVekilDagilim!.ranking.map((r, idx) => (
+                      <div key={r.parti.id} className="flex items-center gap-2 text-sm">
+                        <span className="w-5 text-xs font-semibold text-muted-foreground">{idx + 1}</span>
+                        <span className="w-3 h-3 rounded shrink-0" style={{ backgroundColor: r.parti.renk || "#888" }} />
+                        <span className="font-medium flex-1 truncate">{r.parti.kisaltma || r.parti.ad}</span>
+                        <Badge variant="secondary" className="tabular-nums text-xs">{r.koltuk} vekil</Badge>
+                      </div>
+                    ))}
+                  </>
+                )}
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
