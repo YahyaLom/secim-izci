@@ -79,7 +79,7 @@ const Partiler = () => {
     } else {
       const { error } = await supabase.from("partiler").insert(payload);
       if (error) return toast.error(error.message);
-      toast.success("Parti eklendi (3 seçim türünde Türkiye geneli kapsam atandı)");
+      toast.success("Parti eklendi (4 seçim türünde Türkiye geneli kapsam atandı)");
     }
     setOpen(false);
     load();
@@ -142,7 +142,7 @@ const Partiler = () => {
                   </div>
                   <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} />
                 </div>
-                {!editing && <p className="text-xs text-muted-foreground mt-2">📌 Yeni parti otomatik olarak 3 seçim türünde Türkiye geneli kapsama eklenir. Sonradan kapsamı düzenleyebilirsiniz.</p>}
+                {!editing && <p className="text-xs text-muted-foreground mt-2">📌 Yeni parti otomatik olarak 4 seçim türünde (3 yerel + milletvekili) Türkiye geneli kapsama eklenir. Sonradan kapsamı düzenleyebilirsiniz.</p>}
               </div>
             </div>
             <DialogFooter><Button onClick={save} disabled={uploading}>Kaydet</Button></DialogFooter>
