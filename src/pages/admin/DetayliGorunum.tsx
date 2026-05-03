@@ -8,11 +8,11 @@ import { ArrowLeft, MapPin, Vote, Users, CheckCircle2, AlertTriangle, Activity, 
 import { geoMercator, geoIdentity, geoPath } from "d3-geo";
 import { SECIM_TURLERI, SecimTuru, secimKisa, turleriForMode, AppMode } from "@/lib/secim";
 import { useIlAdminIller } from "@/hooks/useIlAdminIller";
-import { groupByIttifak, IttifakGroupRow } from "@/lib/secimVeri";
+import { groupByIttifak, IttifakGroupRow, IttifakPartiLink, decoratePartilerWithIttifak, ittifaklarForSecim } from "@/lib/secimVeri";
 
 interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; ittifak_id?: string | null; }
 interface Aday { id: string; ad: string; foto_url: string | null; ittifak_id: string | null; bagimsiz: boolean; sira: number | null; secim_turu: string; kisaltma?: string | null; renk?: string | null; }
-interface Ittifak { id: string; ad: string; kisaltma: string | null; renk: string | null; }
+interface Ittifak { id: string; ad: string; kisaltma: string | null; renk: string | null; secim_turu?: SecimTuru | null; }
 interface AdayOy { id: string; sandik_id: string; aday_id: string; oy_sayisi: number; secim_turu: SecimTuru; }
 interface Il { id: string; ad: string; }
 interface Ilce { id: string; ad: string; il_id: string; }
@@ -55,6 +55,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
   const [adaylar, setAdaylar] = useState<Aday[]>([]);
   const [ittifaklar, setIttifaklar] = useState<Ittifak[]>([]);
   const [adayOylari, setAdayOylari] = useState<AdayOy[]>([]);
+  const [ittifakPartileri, setIttifakPartileri] = useState<IttifakPartiLink[]>([]);
   const [geo, setGeo] = useState<any>(null);
   const [ilceGeo, setIlceGeo] = useState<any>(null);
   const [ilceGeoLoading, setIlceGeoLoading] = useState(false);
@@ -69,7 +70,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
 
   useEffect(() => {
     (async () => {
-      const [il, ilc, ok, sa, so, pa, oy, ad, it, ao] = await Promise.all([
+      const [il, ilc, ok, sa, so, pa, oy, ad, it, ao, ip] = await Promise.all([
         supabase.from("iller").select("id, ad").order("ad"),
         supabase.from("ilceler").select("id, ad, il_id"),
         supabase.from("okullar").select("id, ad, ilce_id"),
@@ -80,6 +81,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
         supabase.from("adaylar").select("*").order("sira"),
         supabase.from("ittifaklar").select("*"),
         supabase.from("aday_oylari").select("id, sandik_id, aday_id, oy_sayisi, secim_turu"),
+        supabase.from("ittifak_partileri" as any).select("*"),
       ]);
       setIller((il.data ?? []) as any);
       setIlceler((ilc.data ?? []) as any);
@@ -91,6 +93,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       setAdaylar((ad.data ?? []) as any);
       setIttifaklar((it.data ?? []) as any);
       setAdayOylari((ao.data ?? []) as any);
+      setIttifakPartileri((ip.data ?? []) as any);
     })();
     fetch("/maps/tr-cities.json").then((r) => r.json()).then(setGeo).catch(() => setGeo(null));
   }, []);
