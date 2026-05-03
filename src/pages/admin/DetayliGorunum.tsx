@@ -120,6 +120,17 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
   }, [sandiklar, okulById, ilceById]);
 
   const partiById = useMemo(() => Object.fromEntries(partiler.map((p) => [p.id, p])), [partiler]);
+  // Mevcut seçim türü için parti → ittifak eşlemesi (junction'dan)
+  const partilerForSecim = useMemo(
+    () => decoratePartilerWithIttifak(partiler, ittifakPartileri, secim),
+    [partiler, ittifakPartileri, secim],
+  );
+  const ittifaklarOfSecim = useMemo(() => ittifaklarForSecim(ittifaklar, secim), [ittifaklar, secim]);
+  const partiIttifakById = useMemo(() => {
+    const m: Record<string, string | null> = {};
+    partilerForSecim.forEach((p) => { m[p.id] = p.ittifak_id ?? null; });
+    return m;
+  }, [partilerForSecim]);
   // Genel modda adayları "parti" gibi muamele etmek için unify et (renk = ittifak rengi, kisaltma vs)
   const isGenel = secim === "cumhurbaskanligi";
   const isMilletvekili = secim === "milletvekili";
@@ -142,11 +153,11 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
   const milletvekiliPseudoPartiler = useMemo<Parti[]>(() => {
     const out: Parti[] = [];
     const seenIttifak = new Set<string>();
-    partiler.forEach((p) => {
+    partilerForSecim.forEach((p) => {
       if (p.ittifak_id) {
         if (seenIttifak.has(p.ittifak_id)) return;
         seenIttifak.add(p.ittifak_id);
-        const it = ittifaklar.find((x) => x.id === p.ittifak_id);
+        const it = ittifaklarOfSecim.find((x) => x.id === p.ittifak_id);
         if (!it) return;
         out.push({
           id: `ittifak:${it.id}`,
@@ -166,7 +177,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       }
     });
     return out;
-  }, [partiler, ittifaklar]);
+  }, [partilerForSecim, ittifaklarOfSecim]);
   const milletvekiliPseudoById = useMemo(
     () => Object.fromEntries(milletvekiliPseudoPartiler.map((p) => [p.id, p])),
     [milletvekiliPseudoPartiler],
