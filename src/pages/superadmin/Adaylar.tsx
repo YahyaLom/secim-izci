@@ -476,23 +476,40 @@ const IttifakListesi = ({ ittifaklar, partiler, ittifakPartileri, reload }: {
         <Card><CardContent className="py-10 text-center text-muted-foreground">Henüz ittifak eklenmedi.</CardContent></Card>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
-          {ittifaklar.map((i) => (
-            <Card key={i.id}>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg" style={{ backgroundColor: i.renk ?? "#3b82f6" }} />
-                  <div>
-                    <CardTitle className="text-base">{i.ad}</CardTitle>
-                    <p className="text-xs text-muted-foreground">{i.kisaltma || "—"}</p>
+          {ittifaklar.map((i) => {
+            const members = (linksByIttifak[i.id] ?? []).map((l) => partiler.find((p) => p.id === l.parti_id)).filter(Boolean) as Parti[];
+            return (
+              <Card key={i.id}>
+                <CardHeader className="flex flex-row items-center justify-between pb-2">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-lg shrink-0" style={{ backgroundColor: i.renk ?? "#3b82f6" }} />
+                    <div className="min-w-0">
+                      <CardTitle className="text-base truncate">{i.ad}</CardTitle>
+                      <p className="text-xs text-muted-foreground">{i.kisaltma || "—"} · {secimKisa((i.secim_turu ?? "milletvekili") as SecimTuru)}</p>
+                    </div>
                   </div>
-                </div>
-                <div className="flex gap-1">
-                  <Button size="icon" variant="ghost" onClick={() => openEdit(i)}><Pencil className="w-4 h-4" /></Button>
-                  <Button size="icon" variant="ghost" onClick={() => remove(i)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
-                </div>
-              </CardHeader>
-            </Card>
-          ))}
+                  <div className="flex gap-1 shrink-0">
+                    <Button size="icon" variant="ghost" onClick={() => openEdit(i)}><Pencil className="w-4 h-4" /></Button>
+                    <Button size="icon" variant="ghost" onClick={() => remove(i)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
+                  </div>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  {members.length > 0 ? (
+                    <div className="flex flex-wrap gap-1">
+                      {members.map((p) => (
+                        <Badge key={p.id} variant="secondary" className="text-[10px] gap-1">
+                          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: p.renk ?? "#3b82f6" }} />
+                          {p.kisaltma || p.ad}
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">Henüz parti eklenmemiş</p>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
     </div>
