@@ -310,3 +310,102 @@ const Cografya = () => {
   );
 };
 export default Cografya;
+
+/* ======================== Yardımcı Bileşenler ======================== */
+
+const IlVekilEditor = ({ il, onSave }: { il: Il; onSave: (id: string, sayi: number) => void }) => {
+  const [val, setVal] = useState<number>((il as any).milletvekili_sayisi ?? 0);
+  useEffect(() => { setVal((il as any).milletvekili_sayisi ?? 0); }, [il]);
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+        <Users2 className="w-3.5 h-3.5" /> Milletvekili Sayısı
+      </div>
+      <p className="text-[11px] text-muted-foreground">{il.ad} ilinin Meclis'te kaç vekil ile temsil edileceği (D'Hondt için).</p>
+      <div className="flex items-center gap-2">
+        <NumberInput value={val} onChange={setVal} />
+        <Button size="sm" onClick={() => onSave(il.id, val)}><Save className="w-3.5 h-3.5 mr-1" /> Kaydet</Button>
+      </div>
+    </div>
+  );
+};
+
+const KapasiteEditor = ({
+  title, hint, kap, onSave,
+}: {
+  title: string;
+  hint: string;
+  kap: MeclisKap | null;
+  onSave: (toplam: number, override: number | null) => void;
+}) => {
+  const [toplam, setToplam] = useState<number>(kap?.toplam_uye ?? 0);
+  const [overrideOn, setOverrideOn] = useState<boolean>(kap?.kontenjan_override != null);
+  const [override, setOverride] = useState<number>(kap?.kontenjan_override ?? 0);
+  useEffect(() => {
+    setToplam(kap?.toplam_uye ?? 0);
+    setOverrideOn(kap?.kontenjan_override != null);
+    setOverride(kap?.kontenjan_override ?? 0);
+  }, [kap]);
+  const otoKontenjan = Math.floor((toplam || 0) * 0.10);
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+        <Vote className="w-3.5 h-3.5" /> {title}
+      </div>
+      <p className="text-[11px] text-muted-foreground">{hint}</p>
+      <div className="flex items-center gap-2">
+        <Label className="text-xs w-24">Toplam Üye</Label>
+        <NumberInput value={toplam} onChange={setToplam} />
+      </div>
+      <div className="flex items-center gap-2">
+        <Switch checked={overrideOn} onCheckedChange={setOverrideOn} />
+        <span className="text-xs">Kontenjan override</span>
+        <span className="text-[10px] text-muted-foreground ml-auto">Otomatik: {otoKontenjan}</span>
+      </div>
+      {overrideOn && (
+        <div className="flex items-center gap-2">
+          <Label className="text-xs w-24">Kontenjan</Label>
+          <NumberInput value={override} onChange={setOverride} />
+        </div>
+      )}
+      <Button size="sm" onClick={() => onSave(toplam, overrideOn ? override : null)} className="w-full">
+        <Save className="w-3.5 h-3.5 mr-1" /> Kaydet
+      </Button>
+    </div>
+  );
+};
+
+const IlceRow = ({
+  ilce, kap, onOpen, onRemove, onSaveKap,
+}: {
+  ilce: Ilce;
+  kap: MeclisKap | null;
+  onOpen: () => void;
+  onRemove: () => void;
+  onSaveKap: (toplam: number, override: number | null) => void;
+}) => {
+  const [editOpen, setEditOpen] = useState(false);
+  return (
+    <div className="bg-card border rounded-lg">
+      <div className="flex items-center gap-1 p-2 sm:p-3">
+        <button className="flex-1 text-left font-medium min-w-0 truncate text-sm sm:text-base py-1" onClick={onOpen}>{ilce.ad}</button>
+        <Button size="sm" variant="outline" className="h-8 px-2 text-xs shrink-0" onClick={() => setEditOpen((v) => !v)}>
+          <Vote className="w-3.5 h-3.5 mr-1" />
+          {kap ? `${kap.toplam_uye} üye` : "Meclis"}
+        </Button>
+        <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={onRemove}><Trash2 className="w-4 h-4 text-destructive" /></Button>
+        <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={onOpen}><ChevronRight className="w-4 h-4" /></Button>
+      </div>
+      {editOpen && (
+        <div className="border-t p-3 bg-muted/30">
+          <KapasiteEditor
+            title={`${ilce.ad} İlçe Belediye Meclisi`}
+            hint="İlçe belediye meclisi toplam üye sayısı (yerel meclis hesabı için)"
+            kap={kap}
+            onSave={(t, o) => { onSaveKap(t, o); setEditOpen(false); }}
+          />
+        </div>
+      )}
+    </div>
+  );
+};
