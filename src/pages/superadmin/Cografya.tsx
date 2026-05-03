@@ -5,12 +5,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { NumberInput } from "@/components/NumberInput";
 import { toast } from "sonner";
 import { ChevronRight, Plus, Trash2, ArrowLeft, School, MapPin, Vote, Lock } from "lucide-react";
 
-interface Il { id: string; ad: string; plaka: number | null; }
+interface Il { id: string; ad: string; plaka: number | null; milletvekili_sayisi: number; }
 interface Ilce { id: string; ad: string; il_id: string; }
 interface Okul { id: string; ad: string; ilce_id: string; }
 interface Sandik { id: string; okul_id: string; sandik_no: string; toplam_secmen: number; toplam_secmen_locked: boolean; }
@@ -109,19 +110,48 @@ const Cografya = () => {
   // ---------- IL ----------
   if (view === "il") {
     const filtered = iller.filter((i) => i.ad.toLocaleLowerCase("tr").includes(filter.toLocaleLowerCase("tr")));
+    const updateMv = async (il: Il, val: number) => {
+      setIller((prev) => prev.map((x) => x.id === il.id ? { ...x, milletvekili_sayisi: val } : x));
+      const { error } = await supabase.from("iller").update({ milletvekili_sayisi: val }).eq("id", il.id);
+      if (error) toast.error(error.message);
+    };
+    const toplamMv = iller.reduce((a, i) => a + (i.milletvekili_sayisi || 0), 0);
     return (
       <div className="space-y-4">
-        <h2 className="text-2xl font-semibold">İller (81)</h2>
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <h2 className="text-2xl font-semibold">İller (81)</h2>
+          <Badge variant="secondary" className="text-xs">Toplam Milletvekili: <strong className="ml-1">{toplamMv}</strong></Badge>
+        </div>
+        <p className="text-xs text-muted-foreground">Her ilin sağındaki kutudan o ile düşen milletvekili sayısını girebilirsiniz. D'Hondt hesabı bu değeri kullanır.</p>
         <Input placeholder="İl ara..." value={filter} onChange={(e) => setFilter(e.target.value)} />
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((il) => (
-            <button key={il.id} onClick={() => openIl(il)} className="flex items-center justify-between p-3 bg-card border rounded-lg hover:border-primary hover:shadow-soft transition-all text-left">
-              <div className="flex items-center gap-3">
-                <span className="w-10 h-10 rounded-md gradient-hero text-primary-foreground font-bold flex items-center justify-center text-sm">{il.plaka}</span>
-                <span className="font-medium">{il.ad}</span>
+            <div key={il.id} className="flex items-center gap-2 p-2 bg-card border rounded-lg hover:border-primary hover:shadow-soft transition-all">
+              <button onClick={() => openIl(il)} className="flex items-center gap-3 flex-1 min-w-0 text-left">
+                <span className="w-10 h-10 rounded-md gradient-hero text-primary-foreground font-bold flex items-center justify-center text-sm shrink-0">{il.plaka}</span>
+                <span className="font-medium truncate">{il.ad}</span>
+              </button>
+              <div className="flex items-center gap-1 shrink-0" title="Milletvekili sayısı">
+                <Vote className="w-3.5 h-3.5 text-muted-foreground" />
+                <Input
+                  type="number"
+                  min={0}
+                  value={il.milletvekili_sayisi ?? 0}
+                  onChange={(e) => {
+                    const v = parseInt(e.target.value || "0", 10);
+                    setIller((prev) => prev.map((x) => x.id === il.id ? { ...x, milletvekili_sayisi: isNaN(v) ? 0 : v } : x));
+                  }}
+                  onBlur={(e) => {
+                    const v = parseInt(e.target.value || "0", 10);
+                    updateMv(il, isNaN(v) ? 0 : v);
+                  }}
+                  className="h-8 w-14 text-center text-xs px-1"
+                />
               </div>
-              <ChevronRight className="w-4 h-4 text-muted-foreground" />
-            </button>
+              <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={() => openIl(il)}>
+                <ChevronRight className="w-4 h-4 text-muted-foreground" />
+              </Button>
+            </div>
           ))}
         </div>
       </div>

@@ -8,13 +8,13 @@ import { ArrowLeft, MapPin, Vote, Users, CheckCircle2, AlertTriangle, Activity, 
 import { geoMercator, geoIdentity, geoPath } from "d3-geo";
 import { SECIM_TURLERI, SecimTuru, secimKisa, turleriForMode, AppMode } from "@/lib/secim";
 import { useIlAdminIller } from "@/hooks/useIlAdminIller";
-import { groupByIttifak, IttifakGroupRow, IttifakPartiLink, decoratePartilerWithIttifak, ittifaklarForSecim } from "@/lib/secimVeri";
+import { groupByIttifak, IttifakGroupRow, IttifakPartiLink, decoratePartilerWithIttifak, ittifaklarForSecim, computeMilletvekiliDagilimi, ITTIFAK_BARAJ_YUZDE, VekilDagilimRow } from "@/lib/secimVeri";
 
 interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; ittifak_id?: string | null; }
 interface Aday { id: string; ad: string; foto_url: string | null; ittifak_id: string | null; bagimsiz: boolean; sira: number | null; secim_turu: string; kisaltma?: string | null; renk?: string | null; }
 interface Ittifak { id: string; ad: string; kisaltma: string | null; renk: string | null; secim_turu?: SecimTuru | null; }
 interface AdayOy { id: string; sandik_id: string; aday_id: string; oy_sayisi: number; secim_turu: SecimTuru; }
-interface Il { id: string; ad: string; }
+interface Il { id: string; ad: string; milletvekili_sayisi?: number | null; }
 interface Ilce { id: string; ad: string; il_id: string; }
 interface Okul { id: string; ad: string; ilce_id: string; }
 interface Sandik { id: string; okul_id: string; sandik_no: string; toplam_secmen: number; }
@@ -71,7 +71,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
   useEffect(() => {
     (async () => {
       const [il, ilc, ok, sa, so, pa, oy, ad, it, ao, ip] = await Promise.all([
-        supabase.from("iller").select("id, ad").order("ad"),
+        supabase.from("iller").select("id, ad, milletvekili_sayisi").order("ad"),
         supabase.from("ilceler").select("id, ad, il_id"),
         supabase.from("okullar").select("id, ad, ilce_id"),
         supabase.from("sandiklar").select("id, okul_id, sandik_no, toplam_secmen"),
@@ -446,6 +446,64 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
     });
     return groupByIttifak(partilerForSecim as any, ittifaklarOfSecim, sumsByParti);
   }, [isMilletvekili, seciliIlceId, seciliIlId, okullar, sandiklar, ilSandikIds, allIds, oylarBySecim, partilerForSecim, ittifaklarOfSecim]);
+
+  // Milletvekili dağılımı: %7 ittifak barajı + il bazlı D'Hondt
+  // - Bir il seçiliyse: o ilin sandalye sayısı kullanılır.
+  // - İl seçili değilse: TÜM iller için ayrı ayrı hesaplanır ve toplam vekil dağılımı çıkarılır.
+  const vekilDagilim = useMemo<{
+    rows: VekilDagilimRow[];
+    toplamSandalye: number;
+    kapsamLabel: string;
+  } | null>(() => {
+    if (!isMilletvekili) return null;
+
+    const hesaplaIl = (ilId: string): VekilDagilimRow[] => {
+      const ids = ilSandikIds[ilId] ?? new Set<string>();
+      const sumsByParti: Record<string, number> = {};
+      oylarBySecim.forEach((o) => {
+        if (!ids.has(o.sandik_id)) return;
+        sumsByParti[o.parti_id] = (sumsByParti[o.parti_id] || 0) + (o.oy_sayisi || 0);
+      });
+      const il = iller.find((x) => x.id === ilId);
+      const sandalye = Math.max(0, il?.milletvekili_sayisi || 0);
+      const { rows } = computeMilletvekiliDagilimi(
+        partilerForSecim as any,
+        ittifaklarOfSecim,
+        sumsByParti,
+        sandalye,
+      );
+      return rows;
+    };
+
+    if (seciliIlId) {
+      const il = iller.find((x) => x.id === seciliIlId);
+      const sandalye = Math.max(0, il?.milletvekili_sayisi || 0);
+      const rows = hesaplaIl(seciliIlId);
+      return { rows, toplamSandalye: sandalye, kapsamLabel: il?.ad ?? "" };
+    }
+
+    // Türkiye geneli: her il için ayrı D'Hondt sonra toplam
+    const toplamRows = new Map<string, VekilDagilimRow>();
+    let toplamSandalye = 0;
+    iller.forEach((il) => {
+      toplamSandalye += Math.max(0, il.milletvekili_sayisi || 0);
+      const rows = hesaplaIl(il.id);
+      rows.forEach((r) => {
+        const ex = toplamRows.get(r.parti_id);
+        if (ex) {
+          ex.oy += r.oy;
+          ex.vekil += r.vekil;
+        } else {
+          toplamRows.set(r.parti_id, { ...r });
+        }
+      });
+    });
+    const totalOy = Array.from(toplamRows.values()).reduce((a, r) => a + r.oy, 0);
+    const rows = Array.from(toplamRows.values())
+      .map((r) => ({ ...r, oran: totalOy > 0 ? (r.oy / totalOy) * 100 : 0, ittifak_oran: null, barajaTakildi: false }))
+      .sort((a, b) => b.vekil - a.vekil || b.oy - a.oy);
+    return { rows, toplamSandalye, kapsamLabel: "Türkiye Geneli" };
+  }, [isMilletvekili, seciliIlId, iller, ilSandikIds, oylarBySecim, partilerForSecim, ittifaklarOfSecim]);
 
   return (
     <div className="space-y-4">
@@ -840,6 +898,67 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
                 <p>Sandık: <strong className="text-foreground">{seciliIlAgg.giriliSandikSayisi}/{seciliIlAgg.toplamSandik}</strong></p>
                 <p>Geçerli oy: <strong className="text-foreground">{seciliIlAgg.toplamGecerli.toLocaleString("tr")}</strong></p>
                 <p>Geçersiz: <strong className="text-foreground">{seciliIlAgg.gecersiz.toLocaleString("tr")}</strong></p>
+              </div>
+            )}
+            {isMilletvekili && vekilDagilim && vekilDagilim.toplamSandalye > 0 && (
+              <div className="border-t pt-3 mt-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5 text-primary" />
+                    Milletvekili Dağılımı
+                  </p>
+                  <Badge variant="outline" className="text-[10px]">
+                    %{ITTIFAK_BARAJ_YUZDE} baraj · {vekilDagilim.toplamSandalye} sandalye
+                  </Badge>
+                </div>
+                <p className="text-[10px] text-muted-foreground">
+                  {vekilDagilim.kapsamLabel} · D'Hondt · İttifak %{ITTIFAK_BARAJ_YUZDE}'yi geçerse içindeki partiler bağımsız olarak vekil hesabına girer.
+                </p>
+                {vekilDagilim.rows.length === 0 ? (
+                  <p className="text-xs text-muted-foreground py-2 text-center">Henüz oy verisi yok.</p>
+                ) : (
+                  <div className="space-y-1">
+                    {vekilDagilim.rows.map((r) => (
+                      <div
+                        key={r.parti_id}
+                        className={`flex items-center gap-2 text-xs p-1.5 rounded ${r.barajaTakildi ? "opacity-50" : ""}`}
+                      >
+                        <span className="w-3 h-3 rounded shrink-0" style={{ backgroundColor: r.renk }} />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1">
+                            <span className="font-medium truncate">{r.kisaltma || r.ad}</span>
+                            {r.ittifak_ad && (
+                              <span
+                                className="text-[9px] px-1 rounded shrink-0"
+                                style={{ backgroundColor: (r.ittifak_renk || "#888") + "22", color: r.ittifak_renk || undefined }}
+                                title={`İttifak: ${r.ittifak_ad} (%${(r.ittifak_oran ?? 0).toFixed(1)})`}
+                              >
+                                {r.ittifak_ad}
+                              </span>
+                            )}
+                            {r.barajaTakildi && (
+                              <span className="text-[9px] text-destructive shrink-0">baraj altı</span>
+                            )}
+                          </div>
+                          <div className="text-[10px] text-muted-foreground">
+                            {r.oy.toLocaleString("tr")} oy · %{r.oran.toFixed(1)}
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div className="text-base font-bold tabular-nums" style={{ color: r.vekil > 0 ? r.renk : undefined }}>
+                            {r.vekil}
+                          </div>
+                          <div className="text-[9px] text-muted-foreground">vekil</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            {isMilletvekili && vekilDagilim && vekilDagilim.toplamSandalye === 0 && (
+              <div className="border-t pt-3 mt-3 text-xs text-muted-foreground">
+                Milletvekili dağılımı için Süperadmin → İl/İlçe/Okul ekranından her ile düşen milletvekili sayısı girilmelidir.
               </div>
             )}
           </CardContent>
