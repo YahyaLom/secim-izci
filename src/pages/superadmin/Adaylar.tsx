@@ -12,8 +12,13 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { Pencil, Plus, Trash2, Upload, ImageIcon, User, Users } from "lucide-react";
+import { SECIM_TURLERI, PARTI_OYU_TURLERI, SecimTuru, secimKisa } from "@/lib/secim";
 
-interface Ittifak { id: string; ad: string; kisaltma: string | null; renk: string | null; }
+/** İttifak için seçilebilir türler: parti oyu olan tüm seçim türleri. */
+const ITTIFAK_TURLERI = SECIM_TURLERI.filter((t) => PARTI_OYU_TURLERI.includes(t.value));
+
+interface Ittifak { id: string; ad: string; kisaltma: string | null; renk: string | null; secim_turu: SecimTuru; }
+interface IttifakParti { id: string; ittifak_id: string; parti_id: string; secim_turu: SecimTuru; }
 interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; logo_url: string | null; }
 interface Aday {
   id: string;
@@ -34,18 +39,21 @@ const Adaylar = () => {
   const [ittifaklar, setIttifaklar] = useState<Ittifak[]>([]);
   const [partiler, setPartiler] = useState<Parti[]>([]);
   const [adayPartileri, setAdayPartileri] = useState<AdayParti[]>([]);
+  const [ittifakPartileri, setIttifakPartileri] = useState<IttifakParti[]>([]);
 
   const load = async () => {
-    const [{ data: a }, { data: i }, { data: p }, { data: ap }] = await Promise.all([
+    const [{ data: a }, { data: i }, { data: p }, { data: ap }, { data: ip }] = await Promise.all([
       supabase.from("adaylar").select("*").order("sira"),
       supabase.from("ittifaklar").select("*").order("ad"),
       supabase.from("partiler").select("id,ad,kisaltma,renk,logo_url").order("sira"),
       supabase.from("aday_partileri").select("*"),
+      supabase.from("ittifak_partileri" as any).select("*"),
     ]);
     setAdaylar((a ?? []) as any);
     setIttifaklar((i ?? []) as any);
     setPartiler((p ?? []) as any);
     setAdayPartileri((ap ?? []) as any);
+    setIttifakPartileri((ip ?? []) as any);
   };
   useEffect(() => { load(); }, []);
 
