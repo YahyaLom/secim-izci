@@ -444,8 +444,8 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       if (!ids.has(o.sandik_id)) return;
       sumsByParti[o.parti_id] = (sumsByParti[o.parti_id] || 0) + (o.oy_sayisi || 0);
     });
-    return groupByIttifak(partiler as any, ittifaklar, sumsByParti);
-  }, [isMilletvekili, seciliIlceId, seciliIlId, okullar, sandiklar, ilSandikIds, allIds, oylarBySecim, partiler, ittifaklar]);
+    return groupByIttifak(partilerForSecim as any, ittifaklarOfSecim, sumsByParti);
+  }, [isMilletvekili, seciliIlceId, seciliIlId, okullar, sandiklar, ilSandikIds, allIds, oylarBySecim, partilerForSecim, ittifaklarOfSecim]);
 
   return (
     <div className="space-y-4">
