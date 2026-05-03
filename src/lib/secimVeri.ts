@@ -29,6 +29,9 @@ export interface Aday {
 export interface Ittifak { id: string; ad: string; kisaltma: string | null; renk: string | null; }
 export interface AdayPartiLink { aday_id: string; parti_id: string; }
 
+/** Junction satırı: bir partinin belirli bir seçim türü için bağlı olduğu ittifak. */
+export interface IttifakPartiLink { ittifak_id: string; parti_id: string; secim_turu: SecimTuru; }
+
 export const partiToVotable = (p: Parti): VotableItem => ({
   id: p.id, kind: "parti", ad: p.ad, kisaltma: p.kisaltma, renk: p.renk, logo_url: p.logo_url,
 });
