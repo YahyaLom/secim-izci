@@ -372,6 +372,122 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
   const hoverIl = hoverIlId ? ilSonucMap[hoverIlId] : null;
   const hoverIlAd = hoverIlId ? iller.find((i) => i.id === hoverIlId)?.ad : null;
 
+  // ====== Koltuk dağılımı (D'Hondt + baraj + kontenjan) ======
+
+  // 1) Yerel meclis dağılımı (seçili il veya ilçe) — sadece secim === 'meclis' için
+  const meclisAgg = useMemo(() => {
+    if (secim !== "meclis") return null;
+    if (!seciliIlId && !seciliIlceId) return null;
+
+    // Hangi kapasite satırını kullanacağız?
+    let kap: MeclisKap | undefined;
+    let oylar: Record<string, number> = {};
+    let title = "";
+    if (seciliIlceId) {
+      kap = meclisKap.find((k) => k.ilce_id === seciliIlceId);
+      // ilçenin meclis oyları
+      const okulIds = okullar.filter((o) => o.ilce_id === seciliIlceId).map((o) => o.id);
+      const sIds = new Set(sandiklar.filter((s) => okulIds.includes(s.okul_id)).map((s) => s.id));
+      oylar = {};
+      oylarBySecim.forEach((o) => {
+        if (!sIds.has(o.sandik_id)) return;
+        oylar[o.parti_id] = (oylar[o.parti_id] || 0) + (o.oy_sayisi || 0);
+      });
+      title = `${ilceById[seciliIlceId]?.ad ?? "İlçe"} İlçe Meclisi`;
+    } else if (seciliIlId) {
+      kap = meclisKap.find((k) => k.il_id === seciliIlId);
+      const sIds = ilSandikIds[seciliIlId] ?? new Set<string>();
+      oylar = {};
+      oylarBySecim.forEach((o) => {
+        if (!sIds.has(o.sandik_id)) return;
+        oylar[o.parti_id] = (oylar[o.parti_id] || 0) + (o.oy_sayisi || 0);
+      });
+      title = `${iller.find((i) => i.id === seciliIlId)?.ad ?? "İl"} Belediye Meclisi`;
+    }
+    if (!kap || kap.toplam_uye <= 0) return { yok: true as const, title };
+
+    const res = meclisDagilimi({
+      meclisOylar: oylar,
+      toplamUye: kap.toplam_uye,
+      kontenjanOverride: kap.kontenjan_override,
+    });
+    const ranking = Object.entries(res.koltuklar)
+      .map(([pid, k]) => ({ parti: partiById[pid], koltuk: k }))
+      .filter((r) => r.parti && r.koltuk > 0)
+      .sort((a, b) => b.koltuk - a.koltuk);
+    return { yok: false as const, title, kap, res, ranking };
+  }, [secim, seciliIlId, seciliIlceId, meclisKap, oylarBySecim, okullar, sandiklar, ilSandikIds, partiById, iller, ilceById]);
+
+  // 2) Milletvekili dağılımı — secim === 'milletvekili'
+  // Önce ülke geneli baraj setini hesapla (bütün partilerin ülke geneli oyu)
+  const ulkeGeneliVekilOylar = useMemo(() => {
+    if (secim !== "milletvekili") return {};
+    const sums: Record<string, number> = {};
+    oylarBySecim.forEach((o) => { sums[o.parti_id] = (sums[o.parti_id] || 0) + (o.oy_sayisi || 0); });
+    return sums;
+  }, [oylarBySecim, secim]);
+
+  const partiIttifakMap = useMemo(() => {
+    const m: Record<string, string | null> = {};
+    partiler.forEach((p) => { m[p.id] = p.ittifak_id ?? null; });
+    return m;
+  }, [partiler]);
+
+  const barajGecenler = useMemo(() => {
+    if (secim !== "milletvekili") return new Set<string>();
+    return barajiGecenler({
+      ulkeGeneliOylar: ulkeGeneliVekilOylar,
+      partiIttifak: partiIttifakMap,
+      esikYuzde: 7,
+    });
+  }, [secim, ulkeGeneliVekilOylar, partiIttifakMap]);
+
+  // Türkiye geneli vekil dağılımı (illerin toplamı)
+  const turkiyeVekilDagilim = useMemo(() => {
+    if (secim !== "milletvekili") return null;
+    const total: Record<string, number> = {};
+    let toplamVekil = 0;
+    iller.forEach((il) => {
+      const sIds = ilSandikIds[il.id] ?? new Set<string>();
+      const ilOylar: Record<string, number> = {};
+      oylarBySecim.forEach((o) => {
+        if (!sIds.has(o.sandik_id)) return;
+        ilOylar[o.parti_id] = (ilOylar[o.parti_id] || 0) + (o.oy_sayisi || 0);
+      });
+      const dist = ilMilletvekiliDagilimi({
+        ilOylar,
+        ilVekilSayisi: il.milletvekili_sayisi ?? 0,
+        geçenPartiIds: barajGecenler,
+      });
+      Object.entries(dist).forEach(([pid, k]) => { total[pid] = (total[pid] || 0) + k; });
+      toplamVekil += il.milletvekili_sayisi ?? 0;
+    });
+    const ranking = Object.entries(total)
+      .map(([pid, k]) => ({ parti: partiById[pid], koltuk: k }))
+      .filter((r) => r.parti && r.koltuk > 0)
+      .sort((a, b) => b.koltuk - a.koltuk);
+    return { ranking, toplamVekil };
+  }, [secim, iller, ilSandikIds, oylarBySecim, barajGecenler, partiById]);
+
+  // Seçili il vekil dağılımı
+  const ilVekilDagilim = useMemo(() => {
+    if (secim !== "milletvekili" || !seciliIlId) return null;
+    const il = iller.find((i) => i.id === seciliIlId);
+    if (!il || (il.milletvekili_sayisi ?? 0) <= 0) return { yok: true as const };
+    const sIds = ilSandikIds[seciliIlId] ?? new Set<string>();
+    const ilOylar: Record<string, number> = {};
+    oylarBySecim.forEach((o) => {
+      if (!sIds.has(o.sandik_id)) return;
+      ilOylar[o.parti_id] = (ilOylar[o.parti_id] || 0) + (o.oy_sayisi || 0);
+    });
+    const dist = ilMilletvekiliDagilimi({ ilOylar, ilVekilSayisi: il.milletvekili_sayisi ?? 0, geçenPartiIds: barajGecenler });
+    const ranking = Object.entries(dist)
+      .map(([pid, k]) => ({ parti: partiById[pid], koltuk: k }))
+      .filter((r) => r.parti && r.koltuk > 0)
+      .sort((a, b) => b.koltuk - a.koltuk);
+    return { yok: false as const, toplam: il.milletvekili_sayisi ?? 0, ranking };
+  }, [secim, seciliIlId, iller, ilSandikIds, oylarBySecim, barajGecenler, partiById]);
+
   return (
     <div className="space-y-4">
       {/* Header & seçim türü */}
