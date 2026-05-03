@@ -294,6 +294,25 @@ const MusahitPanel = () => {
                           {p.kind === "aday" && p.ittifak_ad && (
                             <p className="text-[10px] text-muted-foreground truncate">{p.ittifak_ad}</p>
                           )}
+                          {p.kind === "aday" && p.destekParti && p.destekParti.length > 0 && (
+                            <div className="flex items-center gap-1 mt-1 flex-wrap">
+                              {p.destekParti.map((dp) => (
+                                <span
+                                  key={dp.id}
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium border"
+                                  style={{ borderColor: dp.renk ?? "hsl(var(--border))", color: dp.renk ?? undefined }}
+                                  title={dp.ad}
+                                >
+                                  {dp.logo_url ? (
+                                    <img src={dp.logo_url} alt="" className="w-3 h-3 object-contain" />
+                                  ) : (
+                                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: dp.renk ?? "#3b82f6" }} />
+                                  )}
+                                  {dp.kisaltma || dp.ad}
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </div>
                         <NumberInput className="w-24" value={f.oylar[p.id] ?? 0} onChange={(v) => setF({ oylar: { ...f.oylar, [p.id]: v } })} />
                       </div>
