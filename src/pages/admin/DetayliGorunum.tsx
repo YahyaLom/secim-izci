@@ -119,6 +119,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
   const partiById = useMemo(() => Object.fromEntries(partiler.map((p) => [p.id, p])), [partiler]);
   // Genel modda adayları "parti" gibi muamele etmek için unify et (renk = ittifak rengi, kisaltma vs)
   const isGenel = secim === "cumhurbaskanligi";
+  const isMilletvekili = secim === "milletvekili";
   const adayAsParti = useMemo<Parti[]>(() => {
     return adaylar.filter((a) => a.secim_turu === "cumhurbaskanligi").map((a) => {
       const it = a.ittifak_id ? ittifaklar.find((x) => x.id === a.ittifak_id) : null;
@@ -132,8 +133,44 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
     });
   }, [adaylar, ittifaklar]);
   const adayPartiById = useMemo(() => Object.fromEntries(adayAsParti.map((p) => [p.id, p])), [adayAsParti]);
-  const effectivePartiById = isGenel ? adayPartiById : partiById;
-  const effectivePartiler = isGenel ? adayAsParti : partiler;
+
+  // Milletvekili modu için: ittifaklar tek pseudo-parti gibi gösterilir.
+  // Pseudo-id: "ittifak:<id>" veya "parti:<id>" — groupByIttifak ile uyumlu.
+  const milletvekiliPseudoPartiler = useMemo<Parti[]>(() => {
+    const out: Parti[] = [];
+    const seenIttifak = new Set<string>();
+    partiler.forEach((p) => {
+      if (p.ittifak_id) {
+        if (seenIttifak.has(p.ittifak_id)) return;
+        seenIttifak.add(p.ittifak_id);
+        const it = ittifaklar.find((x) => x.id === p.ittifak_id);
+        if (!it) return;
+        out.push({
+          id: `ittifak:${it.id}`,
+          ad: it.ad,
+          kisaltma: it.kisaltma,
+          renk: it.renk || "#3b82f6",
+          sira: 0,
+        });
+      } else {
+        out.push({
+          id: `parti:${p.id}`,
+          ad: p.ad,
+          kisaltma: p.kisaltma,
+          renk: p.renk,
+          sira: p.sira,
+        });
+      }
+    });
+    return out;
+  }, [partiler, ittifaklar]);
+  const milletvekiliPseudoById = useMemo(
+    () => Object.fromEntries(milletvekiliPseudoPartiler.map((p) => [p.id, p])),
+    [milletvekiliPseudoPartiler],
+  );
+
+  const effectivePartiById = isGenel ? adayPartiById : isMilletvekili ? milletvekiliPseudoById : partiById;
+  const effectivePartiler = isGenel ? adayAsParti : isMilletvekili ? milletvekiliPseudoPartiler : partiler;
 
   // Bölgesel hesap (parti oy toplamı) — verilen sandık id seti için
   const oylarBySecim = useMemo(() => {
