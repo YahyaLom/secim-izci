@@ -900,6 +900,67 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
                 <p>Geçersiz: <strong className="text-foreground">{seciliIlAgg.gecersiz.toLocaleString("tr")}</strong></p>
               </div>
             )}
+            {isMilletvekili && vekilDagilim && vekilDagilim.toplamSandalye > 0 && (
+              <div className="border-t pt-3 mt-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5 text-primary" />
+                    Milletvekili Dağılımı
+                  </p>
+                  <Badge variant="outline" className="text-[10px]">
+                    %{ITTIFAK_BARAJ_YUZDE} baraj · {vekilDagilim.toplamSandalye} sandalye
+                  </Badge>
+                </div>
+                <p className="text-[10px] text-muted-foreground">
+                  {vekilDagilim.kapsamLabel} · D'Hondt · İttifak %{ITTIFAK_BARAJ_YUZDE}'yi geçerse içindeki partiler bağımsız olarak vekil hesabına girer.
+                </p>
+                {vekilDagilim.rows.length === 0 ? (
+                  <p className="text-xs text-muted-foreground py-2 text-center">Henüz oy verisi yok.</p>
+                ) : (
+                  <div className="space-y-1">
+                    {vekilDagilim.rows.map((r) => (
+                      <div
+                        key={r.parti_id}
+                        className={`flex items-center gap-2 text-xs p-1.5 rounded ${r.barajaTakildi ? "opacity-50" : ""}`}
+                      >
+                        <span className="w-3 h-3 rounded shrink-0" style={{ backgroundColor: r.renk }} />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1">
+                            <span className="font-medium truncate">{r.kisaltma || r.ad}</span>
+                            {r.ittifak_ad && (
+                              <span
+                                className="text-[9px] px-1 rounded shrink-0"
+                                style={{ backgroundColor: (r.ittifak_renk || "#888") + "22", color: r.ittifak_renk || undefined }}
+                                title={`İttifak: ${r.ittifak_ad} (%${(r.ittifak_oran ?? 0).toFixed(1)})`}
+                              >
+                                {r.ittifak_ad}
+                              </span>
+                            )}
+                            {r.barajaTakildi && (
+                              <span className="text-[9px] text-destructive shrink-0">baraj altı</span>
+                            )}
+                          </div>
+                          <div className="text-[10px] text-muted-foreground">
+                            {r.oy.toLocaleString("tr")} oy · %{r.oran.toFixed(1)}
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div className="text-base font-bold tabular-nums" style={{ color: r.vekil > 0 ? r.renk : undefined }}>
+                            {r.vekil}
+                          </div>
+                          <div className="text-[9px] text-muted-foreground">vekil</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            {isMilletvekili && vekilDagilim && vekilDagilim.toplamSandalye === 0 && (
+              <div className="border-t pt-3 mt-3 text-xs text-muted-foreground">
+                Milletvekili dağılımı için Süperadmin → İl/İlçe/Okul ekranından her ile düşen milletvekili sayısı girilmelidir.
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
