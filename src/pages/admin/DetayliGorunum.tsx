@@ -208,7 +208,8 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
         // parti_id → ittifak veya parti pseudo-id
         const p = partiById[o.parti_id];
         if (!p) return;
-        key = p.ittifak_id ? `ittifak:${p.ittifak_id}` : `parti:${p.id}`;
+        const itId = partiIttifakById[p.id];
+        key = itId ? `ittifak:${itId}` : `parti:${p.id}`;
       }
       sums[key] = (sums[key] || 0) + (o.oy_sayisi || 0);
       toplamGecerli += o.oy_sayisi || 0;
