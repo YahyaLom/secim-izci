@@ -204,13 +204,13 @@ const KapsamDialog = ({ parti, rows, iller, ilceler, onClose }: {
   // local state per tur: { allTurkey: bool, ilIds: Set, ilceIds: Set }
   type TurState = { allTurkey: boolean; ilIds: Set<string>; ilceIds: Set<string> };
   const buildInit = (): Partial<Record<SecimTuru, TurState>> => {
-    const r: Partial<Record<SecimTuru, TurState>> = {
-      il_belediye: { allTurkey: false, ilIds: new Set(), ilceIds: new Set() },
-      ilce_belediye: { allTurkey: false, ilIds: new Set(), ilceIds: new Set() },
-      meclis: { allTurkey: false, ilIds: new Set(), ilceIds: new Set() },
-    };
+    const r: Partial<Record<SecimTuru, TurState>> = {};
+    for (const t of PARTI_TURLERI) {
+      r[t.value] = { allTurkey: false, ilIds: new Set(), ilceIds: new Set() };
+    }
     for (const row of rows) {
       const s = r[row.secim_turu];
+      if (!s) continue;
       if (row.il_id === null && row.ilce_id === null) s.allTurkey = true;
       else if (row.ilce_id) s.ilceIds.add(row.ilce_id);
       else if (row.il_id) s.ilIds.add(row.il_id);
@@ -274,7 +274,7 @@ const KapsamDialog = ({ parti, rows, iller, ilceler, onClose }: {
           <p className="text-xs text-muted-foreground">Her seçim türü için ayrı belirleyin. "Tüm Türkiye" açıksa il/ilçe seçimi göz ardı edilir.</p>
         </DialogHeader>
         <Tabs value={tab} onValueChange={(v) => setTab(v as SecimTuru)} className="flex-1 flex flex-col min-h-0">
-          <TabsList className="grid w-full grid-cols-3 h-auto">
+          <TabsList className="grid w-full h-auto" style={{ gridTemplateColumns: `repeat(${PARTI_TURLERI.length}, minmax(0, 1fr))` }}>
             {PARTI_TURLERI.map((t) => (
               <TabsTrigger key={t.value} value={t.value} className="text-xs sm:text-sm py-2">{t.kisa}</TabsTrigger>
             ))}
