@@ -324,23 +324,92 @@ const AdayListesi = ({ adaylar, ittifaklar, partiler, adayPartileri, reload }: {
 };
 
 // =================== İTTİFAK LİSTESİ ===================
-const IttifakListesi = ({ ittifaklar, reload }: { ittifaklar: Ittifak[]; reload: () => void }) => {
+const IttifakListesi = ({ ittifaklar, partiler, ittifakPartileri, reload }: {
+  ittifaklar: Ittifak[];
+  partiler: Parti[];
+  ittifakPartileri: IttifakParti[];
+  reload: () => void;
+}) => {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Ittifak | null>(null);
-  const [form, setForm] = useState({ ad: "", kisaltma: "", renk: "#3b82f6" });
+  const [form, setForm] = useState({
+    ad: "",
+    kisaltma: "",
+    renk: "#3b82f6",
+    secim_turu: "milletvekili" as SecimTuru,
+    parti_ids: new Set<string>(),
+  });
 
-  const openCreate = () => { setEditing(null); setForm({ ad: "", kisaltma: "", renk: "#3b82f6" }); setOpen(true); };
-  const openEdit = (i: Ittifak) => { setEditing(i); setForm({ ad: i.ad, kisaltma: i.kisaltma ?? "", renk: i.renk ?? "#3b82f6" }); setOpen(true); };
+  const linksByIttifak = useMemo(() => {
+    const m: Record<string, IttifakParti[]> = {};
+    ittifakPartileri.forEach((l) => { (m[l.ittifak_id] ||= []).push(l); });
+    return m;
+  }, [ittifakPartileri]);
+
+  const openCreate = () => {
+    setEditing(null);
+    setForm({ ad: "", kisaltma: "", renk: "#3b82f6", secim_turu: "milletvekili", parti_ids: new Set() });
+    setOpen(true);
+  };
+  const openEdit = (i: Ittifak) => {
+    setEditing(i);
+    const memberIds = (linksByIttifak[i.id] ?? []).map((l) => l.parti_id);
+    setForm({
+      ad: i.ad,
+      kisaltma: i.kisaltma ?? "",
+      renk: i.renk ?? "#3b82f6",
+      secim_turu: (i.secim_turu ?? "milletvekili") as SecimTuru,
+      parti_ids: new Set(memberIds),
+    });
+    setOpen(true);
+  };
+
+  const togglePartiId = (id: string) => {
+    setForm((f) => {
+      const s = new Set(f.parti_ids);
+      s.has(id) ? s.delete(id) : s.add(id);
+      return { ...f, parti_ids: s };
+    });
+  };
 
   const save = async () => {
     if (!form.ad.trim()) return toast.error("İttifak adı zorunlu");
-    const payload = { ad: form.ad, kisaltma: form.kisaltma || null, renk: form.renk };
+    const payload = {
+      ad: form.ad,
+      kisaltma: form.kisaltma || null,
+      renk: form.renk,
+      secim_turu: form.secim_turu,
+    };
+    let ittifak_id = editing?.id;
     if (editing) {
-      const { error } = await supabase.from("ittifaklar").update(payload).eq("id", editing.id);
+      const { error } = await supabase.from("ittifaklar").update(payload as any).eq("id", editing.id);
       if (error) return toast.error(error.message);
     } else {
-      const { error } = await supabase.from("ittifaklar").insert(payload);
+      const { data, error } = await supabase.from("ittifaklar").insert(payload as any).select("id").single();
       if (error) return toast.error(error.message);
+      ittifak_id = (data as any).id;
+    }
+    if (ittifak_id) {
+      // Bu ittifakın bu seçim türündeki üyelerini sil + yeniden ekle
+      await supabase
+        .from("ittifak_partileri" as any)
+        .delete()
+        .eq("ittifak_id", ittifak_id)
+        .eq("secim_turu", form.secim_turu);
+      const partiIdsArr = Array.from(form.parti_ids);
+      if (partiIdsArr.length > 0) {
+        // Aynı parti aynı seçim türünde başka bir ittifakta varsa onu da kaldır
+        await supabase
+          .from("ittifak_partileri" as any)
+          .delete()
+          .in("parti_id", partiIdsArr)
+          .eq("secim_turu", form.secim_turu);
+        const inserts = partiIdsArr.map((pid) => ({
+          ittifak_id, parti_id: pid, secim_turu: form.secim_turu,
+        }));
+        const { error } = await supabase.from("ittifak_partileri" as any).insert(inserts as any);
+        if (error) return toast.error(error.message);
+      }
     }
     toast.success(editing ? "Güncellendi" : "Eklendi");
     setOpen(false);
