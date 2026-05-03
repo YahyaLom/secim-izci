@@ -145,7 +145,7 @@ export const loadAdayDataset = async () => {
     adaylar: (a ?? []) as Aday[],
     ittifaklar: (i ?? []) as Ittifak[],
     adayPartileri: (ap ?? []) as AdayPartiLink[],
-    ittifakPartileri: (ip ?? []) as IttifakPartiLink[],
+    ittifakPartileri: (ip ?? []) as unknown as IttifakPartiLink[],
   };
 };
 
