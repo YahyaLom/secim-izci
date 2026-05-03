@@ -431,12 +431,41 @@ const IttifakListesi = ({ ittifaklar, partiler, ittifakPartileri, reload }: {
           <DialogTrigger asChild>
             <Button onClick={openCreate}><Plus className="w-4 h-4 mr-1" /> İttifak Ekle</Button>
           </DialogTrigger>
-          <DialogContent>
+          <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
             <DialogHeader><DialogTitle>{editing ? "İttifakı Düzenle" : "Yeni İttifak"}</DialogTitle></DialogHeader>
             <div className="space-y-3">
               <div><Label>Ad</Label><Input value={form.ad} onChange={(e) => setForm({ ...form, ad: e.target.value })} placeholder="Örn: Cumhur İttifakı" /></div>
-              <div><Label>Kısaltma</Label><Input value={form.kisaltma} onChange={(e) => setForm({ ...form, kisaltma: e.target.value })} /></div>
-              <div><Label>Renk</Label><Input type="color" value={form.renk} onChange={(e) => setForm({ ...form, renk: e.target.value })} /></div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><Label>Kısaltma</Label><Input value={form.kisaltma} onChange={(e) => setForm({ ...form, kisaltma: e.target.value })} /></div>
+                <div><Label>Renk</Label><Input type="color" value={form.renk} onChange={(e) => setForm({ ...form, renk: e.target.value })} /></div>
+              </div>
+              <div>
+                <Label>Seçim Türü</Label>
+                <select
+                  className="w-full h-10 px-3 rounded-md border bg-background text-sm"
+                  value={form.secim_turu}
+                  onChange={(e) => setForm({ ...form, secim_turu: e.target.value as SecimTuru })}
+                >
+                  {ITTIFAK_TURLERI.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                </select>
+                <p className="text-xs text-muted-foreground mt-1">İttifak yalnızca seçilen seçim türü için geçerlidir. Aynı parti farklı seçim türlerinde farklı ittifaklarda olabilir.</p>
+              </div>
+              <div>
+                <Label>İttifaktaki Partiler</Label>
+                <div className="border rounded-md p-2 max-h-56 overflow-y-auto space-y-1 mt-1">
+                  {partiler.length === 0 ? (
+                    <p className="text-xs text-muted-foreground p-2">Henüz parti yok</p>
+                  ) : partiler.map((p) => (
+                    <label key={p.id} className="flex items-center gap-2 p-1 rounded hover:bg-muted cursor-pointer text-sm">
+                      <Checkbox checked={form.parti_ids.has(p.id)} onCheckedChange={() => togglePartiId(p.id)} />
+                      <div className="w-6 h-6 rounded flex items-center justify-center text-white text-[10px] font-bold overflow-hidden shrink-0" style={{ backgroundColor: p.logo_url ? "transparent" : (p.renk ?? "#3b82f6") }}>
+                        {p.logo_url ? <img src={p.logo_url} alt="" className="w-full h-full object-contain" /> : (p.kisaltma || p.ad).slice(0, 2)}
+                      </div>
+                      <span>{p.ad}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
             </div>
             <DialogFooter><Button onClick={save}>Kaydet</Button></DialogFooter>
           </DialogContent>
