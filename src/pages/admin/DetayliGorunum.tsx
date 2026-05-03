@@ -447,6 +447,64 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
     return groupByIttifak(partilerForSecim as any, ittifaklarOfSecim, sumsByParti);
   }, [isMilletvekili, seciliIlceId, seciliIlId, okullar, sandiklar, ilSandikIds, allIds, oylarBySecim, partilerForSecim, ittifaklarOfSecim]);
 
+  // Milletvekili dağılımı: %7 ittifak barajı + il bazlı D'Hondt
+  // - Bir il seçiliyse: o ilin sandalye sayısı kullanılır.
+  // - İl seçili değilse: TÜM iller için ayrı ayrı hesaplanır ve toplam vekil dağılımı çıkarılır.
+  const vekilDagilim = useMemo<{
+    rows: VekilDagilimRow[];
+    toplamSandalye: number;
+    kapsamLabel: string;
+  } | null>(() => {
+    if (!isMilletvekili) return null;
+
+    const hesaplaIl = (ilId: string): VekilDagilimRow[] => {
+      const ids = ilSandikIds[ilId] ?? new Set<string>();
+      const sumsByParti: Record<string, number> = {};
+      oylarBySecim.forEach((o) => {
+        if (!ids.has(o.sandik_id)) return;
+        sumsByParti[o.parti_id] = (sumsByParti[o.parti_id] || 0) + (o.oy_sayisi || 0);
+      });
+      const il = iller.find((x) => x.id === ilId);
+      const sandalye = Math.max(0, il?.milletvekili_sayisi || 0);
+      const { rows } = computeMilletvekiliDagilimi(
+        partilerForSecim as any,
+        ittifaklarOfSecim,
+        sumsByParti,
+        sandalye,
+      );
+      return rows;
+    };
+
+    if (seciliIlId) {
+      const il = iller.find((x) => x.id === seciliIlId);
+      const sandalye = Math.max(0, il?.milletvekili_sayisi || 0);
+      const rows = hesaplaIl(seciliIlId);
+      return { rows, toplamSandalye: sandalye, kapsamLabel: il?.ad ?? "" };
+    }
+
+    // Türkiye geneli: her il için ayrı D'Hondt sonra toplam
+    const toplamRows = new Map<string, VekilDagilimRow>();
+    let toplamSandalye = 0;
+    iller.forEach((il) => {
+      toplamSandalye += Math.max(0, il.milletvekili_sayisi || 0);
+      const rows = hesaplaIl(il.id);
+      rows.forEach((r) => {
+        const ex = toplamRows.get(r.parti_id);
+        if (ex) {
+          ex.oy += r.oy;
+          ex.vekil += r.vekil;
+        } else {
+          toplamRows.set(r.parti_id, { ...r });
+        }
+      });
+    });
+    const totalOy = Array.from(toplamRows.values()).reduce((a, r) => a + r.oy, 0);
+    const rows = Array.from(toplamRows.values())
+      .map((r) => ({ ...r, oran: totalOy > 0 ? (r.oy / totalOy) * 100 : 0, ittifak_oran: null, barajaTakildi: false }))
+      .sort((a, b) => b.vekil - a.vekil || b.oy - a.oy);
+    return { rows, toplamSandalye, kapsamLabel: "Türkiye Geneli" };
+  }, [isMilletvekili, seciliIlId, iller, ilSandikIds, oylarBySecim, partilerForSecim, ittifaklarOfSecim]);
+
   return (
     <div className="space-y-4">
       {/* Header & seçim türü */}
