@@ -79,7 +79,7 @@ const Adaylar = () => {
           />
         </TabsContent>
         <TabsContent value="ittifaklar" className="mt-4">
-          <IttifakListesi ittifaklar={ittifaklar} reload={load} />
+          <IttifakListesi ittifaklar={ittifaklar} partiler={partiler} ittifakPartileri={ittifakPartileri} reload={load} />
         </TabsContent>
       </Tabs>
     </div>
