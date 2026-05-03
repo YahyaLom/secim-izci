@@ -142,7 +142,9 @@ const Ozet = ({ viewMode }: { viewMode: AppMode }) => {
     scopedOylar.forEach((o) => { sums[o.parti_id] = (sums[o.parti_id] || 0) + (o.oy_sayisi || 0); });
     // Milletvekili modunda ittifaklara grupla → ittifak satırı tek olarak görünsün
     if (isMilletvekili) {
-      const groups = groupByIttifak(ds.partiler as any, ds.ittifaklar, sums);
+      const decoratedPartiler = decoratePartilerWithIttifak(ds.partiler as any, ds.ittifakPartileri, secim);
+      const ittifaklarForType = ittifaklarForSecim(ds.ittifaklar as any, secim);
+      const groups = groupByIttifak(decoratedPartiler as any, ittifaklarForType, sums);
       return groups.map((g) => ({
         id: g.id,
         name: g.kisaltma || g.ad,
