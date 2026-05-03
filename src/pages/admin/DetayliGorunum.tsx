@@ -189,7 +189,14 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
     let toplamGecerli = 0, kullanilan = 0, gecersiz = 0;
     oylarBySecim.forEach((o) => {
       if (!sandikIds.has(o.sandik_id)) return;
-      sums[o.parti_id] = (sums[o.parti_id] || 0) + (o.oy_sayisi || 0);
+      let key = o.parti_id;
+      if (isMilletvekili) {
+        // parti_id → ittifak veya parti pseudo-id
+        const p = partiById[o.parti_id];
+        if (!p) return;
+        key = p.ittifak_id ? `ittifak:${p.ittifak_id}` : `parti:${p.id}`;
+      }
+      sums[key] = (sums[key] || 0) + (o.oy_sayisi || 0);
       toplamGecerli += o.oy_sayisi || 0;
     });
     sonuclarBySecim.forEach((s) => {
