@@ -11,9 +11,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Pencil, Plus, Trash2, Upload, ImageIcon, Globe, MapPin } from "lucide-react";
-import { SECIM_TURLERI, YEREL_TURLERI, SecimTuru, secimKisa, KapsamRow } from "@/lib/secim";
+import { SECIM_TURLERI, PARTI_OYU_TURLERI, SecimTuru, secimKisa, KapsamRow } from "@/lib/secim";
 
-const PARTI_TURLERI = SECIM_TURLERI.filter((t) => YEREL_TURLERI.includes(t.value));
+// Partiler için: yerel türler + milletvekili (cumhurbaşkanlığı aday oyudur, parti kapsamı yok)
+const PARTI_TURLERI = SECIM_TURLERI.filter((t) => PARTI_OYU_TURLERI.includes(t.value));
 
 interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; logo_url: string | null; }
 interface Il { id: string; ad: string; }
