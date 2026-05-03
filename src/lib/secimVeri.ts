@@ -259,3 +259,140 @@ export const groupByIttifak = (
 
   return Object.values(groups).sort((a, b) => b.oy - a.oy);
 };
+
+// =============================================================================
+//  Milletvekili dağılımı (%7 ittifak barajı + D'Hondt)
+// =============================================================================
+
+export const ITTIFAK_BARAJ_YUZDE = 7;
+
+export interface VekilDagilimRow {
+  /** parti.id */
+  parti_id: string;
+  ad: string;
+  kisaltma: string | null;
+  renk: string;
+  /** Bu partinin il geneli oyu */
+  oy: number;
+  /** Toplam geçerli oya göre yüzde */
+  oran: number;
+  /** Kazandığı milletvekili sayısı */
+  vekil: number;
+  /** Bağlı olduğu ittifak (varsa) */
+  ittifak_id: string | null;
+  ittifak_ad: string | null;
+  ittifak_renk: string | null;
+  /** İttifakın il bazlı toplam yüzdesi (baraj kontrolü için) */
+  ittifak_oran: number | null;
+  /** Baraja takıldı mı? (ittifaksız parti veya barajı geçemeyen ittifak) */
+  barajaTakildi: boolean;
+}
+
+/**
+ * D'Hondt yöntemi ile koltuk dağıtır.
+ * @param oylar parti_id → oy
+ * @param toplamSandalye il'in toplam milletvekili sayısı
+ * @returns parti_id → kazandığı koltuk sayısı
+ */
+export const computeDhondt = (
+  oylar: Record<string, number>,
+  toplamSandalye: number,
+): Record<string, number> => {
+  const result: Record<string, number> = {};
+  Object.keys(oylar).forEach((k) => { result[k] = 0; });
+  if (toplamSandalye <= 0) return result;
+  const entries = Object.entries(oylar).filter(([, v]) => v > 0);
+  if (entries.length === 0) return result;
+  for (let i = 0; i < toplamSandalye; i++) {
+    let bestId: string | null = null;
+    let bestQ = -1;
+    for (const [pid, oy] of entries) {
+      const q = oy / ((result[pid] || 0) + 1);
+      if (q > bestQ) { bestQ = q; bestId = pid; }
+    }
+    if (bestId) result[bestId] = (result[bestId] || 0) + 1;
+  }
+  return result;
+};
+
+/**
+ * Bir il için milletvekili dağılımı hesaplar.
+ *
+ * Kurallar:
+ * - İttifak barajı: bir ittifakın il bazlı toplam oyu, geçerli oyların %7'sini geçmelidir.
+ * - İttifaksız (bağımsız sayılan) partiler de %7 barajına tabi olur.
+ * - Barajı geçen ittifaktaki HER parti, kendi oyu ile D'Hondt'a bağımsız olarak katılır.
+ * - Baraja takılan partiler / ittifaklar dağıtıma alınmaz.
+ *
+ * @param partiler İttifak_id ile dekore edilmiş partiler (decoratePartilerWithIttifak)
+ * @param ittifaklar Aktif seçim türündeki ittifaklar
+ * @param oySumsByParti parti_id → oy
+ * @param toplamSandalye İlin toplam milletvekili sayısı
+ */
+export const computeMilletvekiliDagilimi = (
+  partiler: { id: string; ad: string; kisaltma: string | null; renk: string | null; ittifak_id?: string | null }[],
+  ittifaklar: { id: string; ad: string; kisaltma: string | null; renk: string | null }[],
+  oySumsByParti: Record<string, number>,
+  toplamSandalye: number,
+): { rows: VekilDagilimRow[]; toplamGecerli: number; barajYuzde: number } => {
+  const toplamGecerli = Object.values(oySumsByParti).reduce((a, b) => a + b, 0);
+  const ittifakById = Object.fromEntries(ittifaklar.map((i) => [i.id, i]));
+  const barajEsigi = (toplamGecerli * ITTIFAK_BARAJ_YUZDE) / 100;
+
+  // İttifak bazlı toplam oy
+  const ittifakToplam: Record<string, number> = {};
+  partiler.forEach((p) => {
+    const oy = oySumsByParti[p.id] || 0;
+    if (p.ittifak_id) {
+      ittifakToplam[p.ittifak_id] = (ittifakToplam[p.ittifak_id] || 0) + oy;
+    }
+  });
+
+  // Hangi partiler barajı geçti?
+  const partiBarajGecti = (p: { id: string; ittifak_id?: string | null }): boolean => {
+    const oy = oySumsByParti[p.id] || 0;
+    if (oy <= 0) return false;
+    if (p.ittifak_id) {
+      const it = ittifakToplam[p.ittifak_id] || 0;
+      return it >= barajEsigi;
+    }
+    return oy >= barajEsigi;
+  };
+
+  // D'Hondt'a sokulacak oylar (sadece barajı geçenler)
+  const dhondtOylari: Record<string, number> = {};
+  partiler.forEach((p) => {
+    if (partiBarajGecti(p)) {
+      dhondtOylari[p.id] = oySumsByParti[p.id] || 0;
+    }
+  });
+
+  const koltuklar = computeDhondt(dhondtOylari, toplamSandalye);
+
+  const rows: VekilDagilimRow[] = partiler
+    .map((p) => {
+      const oy = oySumsByParti[p.id] || 0;
+      const oran = toplamGecerli > 0 ? (oy / toplamGecerli) * 100 : 0;
+      const it = p.ittifak_id ? ittifakById[p.ittifak_id] : null;
+      const itOy = p.ittifak_id ? ittifakToplam[p.ittifak_id] || 0 : 0;
+      const itOran = p.ittifak_id && toplamGecerli > 0 ? (itOy / toplamGecerli) * 100 : null;
+      return {
+        parti_id: p.id,
+        ad: p.ad,
+        kisaltma: p.kisaltma,
+        renk: p.renk || "#3b82f6",
+        oy,
+        oran,
+        vekil: koltuklar[p.id] || 0,
+        ittifak_id: p.ittifak_id ?? null,
+        ittifak_ad: it?.ad ?? null,
+        ittifak_renk: it?.renk ?? null,
+        ittifak_oran: itOran,
+        barajaTakildi: oy > 0 && !partiBarajGecti(p),
+      };
+    })
+    .filter((r) => r.oy > 0)
+    .sort((a, b) => b.vekil - a.vekil || b.oy - a.oy);
+
+  return { rows, toplamGecerli, barajYuzde: ITTIFAK_BARAJ_YUZDE };
+};
