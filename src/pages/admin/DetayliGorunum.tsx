@@ -8,8 +8,9 @@ import { ArrowLeft, MapPin, Vote, Users, CheckCircle2, AlertTriangle, Activity, 
 import { geoMercator, geoIdentity, geoPath } from "d3-geo";
 import { SECIM_TURLERI, SecimTuru, secimKisa, turleriForMode, AppMode } from "@/lib/secim";
 import { useIlAdminIller } from "@/hooks/useIlAdminIller";
+import { groupByIttifak, IttifakGroupRow } from "@/lib/secimVeri";
 
-interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; }
+interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; ittifak_id?: string | null; }
 interface Aday { id: string; ad: string; foto_url: string | null; ittifak_id: string | null; bagimsiz: boolean; sira: number | null; secim_turu: string; kisaltma?: string | null; renk?: string | null; }
 interface Ittifak { id: string; ad: string; kisaltma: string | null; renk: string | null; }
 interface AdayOy { id: string; sandik_id: string; aday_id: string; oy_sayisi: number; secim_turu: SecimTuru; }
@@ -74,7 +75,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
         supabase.from("okullar").select("id, ad, ilce_id"),
         supabase.from("sandiklar").select("id, okul_id, sandik_no, toplam_secmen"),
         supabase.from("sandik_sonuclari").select("id, sandik_id, kullanilan_oy, gecersiz_oy, secim_turu"),
-        supabase.from("partiler").select("id, ad, kisaltma, renk, sira").order("sira"),
+        supabase.from("partiler").select("id, ad, kisaltma, renk, sira, ittifak_id").order("sira"),
         supabase.from("parti_oylari").select("id, sandik_id, parti_id, oy_sayisi, secim_turu"),
         supabase.from("adaylar").select("*").order("sira"),
         supabase.from("ittifaklar").select("*"),
@@ -118,6 +119,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
   const partiById = useMemo(() => Object.fromEntries(partiler.map((p) => [p.id, p])), [partiler]);
   // Genel modda adayları "parti" gibi muamele etmek için unify et (renk = ittifak rengi, kisaltma vs)
   const isGenel = secim === "cumhurbaskanligi";
+  const isMilletvekili = secim === "milletvekili";
   const adayAsParti = useMemo<Parti[]>(() => {
     return adaylar.filter((a) => a.secim_turu === "cumhurbaskanligi").map((a) => {
       const it = a.ittifak_id ? ittifaklar.find((x) => x.id === a.ittifak_id) : null;
@@ -131,8 +133,44 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
     });
   }, [adaylar, ittifaklar]);
   const adayPartiById = useMemo(() => Object.fromEntries(adayAsParti.map((p) => [p.id, p])), [adayAsParti]);
-  const effectivePartiById = isGenel ? adayPartiById : partiById;
-  const effectivePartiler = isGenel ? adayAsParti : partiler;
+
+  // Milletvekili modu için: ittifaklar tek pseudo-parti gibi gösterilir.
+  // Pseudo-id: "ittifak:<id>" veya "parti:<id>" — groupByIttifak ile uyumlu.
+  const milletvekiliPseudoPartiler = useMemo<Parti[]>(() => {
+    const out: Parti[] = [];
+    const seenIttifak = new Set<string>();
+    partiler.forEach((p) => {
+      if (p.ittifak_id) {
+        if (seenIttifak.has(p.ittifak_id)) return;
+        seenIttifak.add(p.ittifak_id);
+        const it = ittifaklar.find((x) => x.id === p.ittifak_id);
+        if (!it) return;
+        out.push({
+          id: `ittifak:${it.id}`,
+          ad: it.ad,
+          kisaltma: it.kisaltma,
+          renk: it.renk || "#3b82f6",
+          sira: 0,
+        });
+      } else {
+        out.push({
+          id: `parti:${p.id}`,
+          ad: p.ad,
+          kisaltma: p.kisaltma,
+          renk: p.renk,
+          sira: p.sira,
+        });
+      }
+    });
+    return out;
+  }, [partiler, ittifaklar]);
+  const milletvekiliPseudoById = useMemo(
+    () => Object.fromEntries(milletvekiliPseudoPartiler.map((p) => [p.id, p])),
+    [milletvekiliPseudoPartiler],
+  );
+
+  const effectivePartiById = isGenel ? adayPartiById : isMilletvekili ? milletvekiliPseudoById : partiById;
+  const effectivePartiler = isGenel ? adayAsParti : isMilletvekili ? milletvekiliPseudoPartiler : partiler;
 
   // Bölgesel hesap (parti oy toplamı) — verilen sandık id seti için
   const oylarBySecim = useMemo(() => {
@@ -151,7 +189,14 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
     let toplamGecerli = 0, kullanilan = 0, gecersiz = 0;
     oylarBySecim.forEach((o) => {
       if (!sandikIds.has(o.sandik_id)) return;
-      sums[o.parti_id] = (sums[o.parti_id] || 0) + (o.oy_sayisi || 0);
+      let key = o.parti_id;
+      if (isMilletvekili) {
+        // parti_id → ittifak veya parti pseudo-id
+        const p = partiById[o.parti_id];
+        if (!p) return;
+        key = p.ittifak_id ? `ittifak:${p.ittifak_id}` : `parti:${p.id}`;
+      }
+      sums[key] = (sums[key] || 0) + (o.oy_sayisi || 0);
       toplamGecerli += o.oy_sayisi || 0;
     });
     sonuclarBySecim.forEach((s) => {
@@ -361,11 +406,31 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       .map(([pid, v]) => ({ parti: effectivePartiById[pid], oy: v, oran: agg.toplamGecerli > 0 ? (v / agg.toplamGecerli) * 100 : 0 }))
       .filter((r) => r.parti)
       .sort((a, b) => b.oy - a.oy);
-    return { ...agg, ranking, toplamSandik: ids.size, tSecmen };
+    return { ...agg, ranking, toplamSandik: ids.size, tSecmen, sandikIds: ids };
   }, [seciliIlceId, okullar, sandiklar, oylarBySecim, effectivePartiById]);
 
   const hoverIl = hoverIlId ? ilSonucMap[hoverIlId] : null;
   const hoverIlAd = hoverIlId ? iller.find((i) => i.id === hoverIlId)?.ad : null;
+
+  // Milletvekili modunda: aktif sandık seti için ittifak grupları (alt parti detayı dahil)
+  const milletvekiliGroups = useMemo<IttifakGroupRow[] | null>(() => {
+    if (!isMilletvekili) return null;
+    let ids: Set<string>;
+    if (seciliIlceId) {
+      const okulIds = okullar.filter((o) => o.ilce_id === seciliIlceId).map((o) => o.id);
+      ids = new Set(sandiklar.filter((s) => okulIds.includes(s.okul_id)).map((s) => s.id));
+    } else if (seciliIlId) {
+      ids = ilSandikIds[seciliIlId] ?? new Set();
+    } else {
+      ids = allIds;
+    }
+    const sumsByParti: Record<string, number> = {};
+    oylarBySecim.forEach((o) => {
+      if (!ids.has(o.sandik_id)) return;
+      sumsByParti[o.parti_id] = (sumsByParti[o.parti_id] || 0) + (o.oy_sayisi || 0);
+    });
+    return groupByIttifak(partiler as any, ittifaklar, sumsByParti);
+  }, [isMilletvekili, seciliIlceId, seciliIlId, okullar, sandiklar, ilSandikIds, allIds, oylarBySecim, partiler, ittifaklar]);
 
   return (
     <div className="space-y-4">
@@ -691,6 +756,40 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
           </CardHeader>
           <CardContent className="space-y-2 max-h-[520px] overflow-y-auto">
             {(() => {
+              // Milletvekili modunda: ittifak grupları (alt parti detayı ile)
+              if (isMilletvekili && milletvekiliGroups) {
+                if (milletvekiliGroups.length === 0) {
+                  return <p className="text-sm text-muted-foreground py-8 text-center">Henüz oy verisi yok.</p>;
+                }
+                return milletvekiliGroups.map((g, idx) => (
+                  <div key={g.id} className="space-y-1">
+                    <div className="flex items-center gap-2 text-sm">
+                      <span className="w-5 text-xs font-semibold text-muted-foreground">{idx + 1}</span>
+                      <span className="w-3 h-3 rounded shrink-0" style={{ backgroundColor: g.renk }} />
+                      <span className="font-medium flex-1 truncate">
+                        {g.kind === "ittifak" ? `${g.ad} İttifakı` : (g.kisaltma || g.ad)}
+                      </span>
+                      <span className="tabular-nums text-xs">{g.oy.toLocaleString("tr")}</span>
+                      <Badge variant="secondary" className="tabular-nums text-xs">%{g.oran.toFixed(1)}</Badge>
+                    </div>
+                    <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
+                      <div className="h-full rounded-full transition-all" style={{ width: `${g.oran}%`, backgroundColor: g.renk }} />
+                    </div>
+                    {g.kind === "ittifak" && g.alt.length > 0 && (
+                      <div className="ml-7 pl-2 border-l space-y-0.5 mt-1">
+                        {g.alt.map((s) => (
+                          <div key={s.id} className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                            <span className="w-2 h-2 rounded shrink-0" style={{ backgroundColor: s.renk }} />
+                            <span className="flex-1 truncate">{s.kisaltma || s.ad}</span>
+                            <span className="tabular-nums">{s.oy.toLocaleString("tr")}</span>
+                            <span className="tabular-nums">%{s.oran.toFixed(1)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ));
+              }
               const activeRanking = seciliIlceAgg ? seciliIlceAgg.ranking
                 : seciliIl ? seciliIlAgg?.ranking
                 : genel.ranking;

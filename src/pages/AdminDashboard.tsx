@@ -13,10 +13,12 @@ import { Users, Vote as VoteIcon, AlertTriangle, CheckCircle2, ArrowLeft } from 
 import { SECIM_TURLERI, SecimTuru, secimKisa, turleriForMode, modeLabel, AppMode } from "@/lib/secim";
 import { useAppMode } from "@/hooks/useAppMode";
 import { useIlAdminIller } from "@/hooks/useIlAdminIller";
+import { groupByIttifak } from "@/lib/secimVeri";
 import DetayliGorunum from "@/pages/admin/DetayliGorunum";
 import Kiyaslama from "@/pages/admin/Kiyaslama";
 
 interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; logo_url?: string | null; }
+interface PartiWithIttifak extends Parti { ittifak_id?: string | null; }
 interface Aday { id: string; ad: string; foto_url: string | null; ittifak_id: string | null; bagimsiz: boolean; sira: number | null; secim_turu: string; }
 interface Ittifak { id: string; ad: string; kisaltma: string | null; renk: string | null; }
 interface AdayOy { id: string; sandik_id: string; aday_id: string; oy_sayisi: number; secim_turu: SecimTuru; }
@@ -47,7 +49,7 @@ const useDataset = () => {
       supabase.from("okullar").select("*"),
       supabase.from("sandiklar").select("*"),
       supabase.from("sandik_sonuclari").select("*"),
-      supabase.from("partiler").select("*").order("sira"),
+      supabase.from("partiler").select("id, ad, kisaltma, renk, sira, logo_url, ittifak_id").order("sira"),
       supabase.from("parti_oylari").select("*"),
       supabase.from("profiles").select("user_id, username, full_name"),
       supabase.from("adaylar").select("*").order("sira"),
@@ -100,6 +102,7 @@ const Ozet = ({ viewMode }: { viewMode: AppMode }) => {
   const scopedOylar = useMemo(() => ds.oylar.filter((o) => sandikIds.has(o.sandik_id) && o.secim_turu === secim), [ds.oylar, sandikIds, secim]);
   const scopedAdayOylari = useMemo(() => ds.adayOylari.filter((o) => sandikIds.has(o.sandik_id) && o.secim_turu === secim), [ds.adayOylari, sandikIds, secim]);
   const isGenel = secim === "cumhurbaskanligi";
+  const isMilletvekili = secim === "milletvekili";
 
   const totals = useMemo(() => {
     const tSecmen = scopedSandiklar.reduce((a, s) => a + (s.toplam_secmen || 0), 0);
@@ -134,12 +137,26 @@ const Ozet = ({ viewMode }: { viewMode: AppMode }) => {
     }
     const sums: Record<string, number> = {};
     scopedOylar.forEach((o) => { sums[o.parti_id] = (sums[o.parti_id] || 0) + (o.oy_sayisi || 0); });
+    // Milletvekili modunda ittifaklara grupla → ittifak satırı tek olarak görünsün
+    if (isMilletvekili) {
+      const groups = groupByIttifak(ds.partiler as any, ds.ittifaklar, sums);
+      return groups.map((g) => ({
+        id: g.id,
+        name: g.kisaltma || g.ad,
+        ad: g.ad,
+        oy: g.oy,
+        renk: g.renk,
+        oran: g.oran,
+        foto_url: null as string | null,
+        alt: g.alt,
+      }));
+    }
     const total = Object.values(sums).reduce((a, b) => a + b, 0);
     return ds.partiler.map((p) => {
       const v = sums[p.id] || 0;
-      return { id: p.id, name: p.kisaltma || p.ad, ad: p.ad, oy: v, renk: p.renk || "#3b82f6", oran: total > 0 ? (v / total) * 100 : 0, foto_url: null as string | null };
+      return { id: p.id, name: p.kisaltma || p.ad, ad: p.ad, oy: v, renk: p.renk || "#3b82f6", oran: total > 0 ? (v / total) * 100 : 0, foto_url: null as string | null, alt: [] as any[] };
     }).filter((p) => p.oy > 0).sort((a, b) => b.oy - a.oy);
-  }, [ds.partiler, ds.adaylar, ds.ittifaklar, scopedOylar, scopedAdayOylari, isGenel]);
+  }, [ds.partiler, ds.adaylar, ds.ittifaklar, scopedOylar, scopedAdayOylari, isGenel, isMilletvekili]);
 
   const katilim = totals.tSecmen > 0 ? (totals.tKullanilan / totals.tSecmen) * 100 : 0;
   const giriliSandik = scopedSonuclar.length;
@@ -239,20 +256,34 @@ const Ozet = ({ viewMode }: { viewMode: AppMode }) => {
       </div>
 
       <Card>
-        <CardHeader><CardTitle className="text-base">{isGenel ? "Aday" : "Parti"} Sıralaması — {secimKisa(secim)}</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-base">{isGenel ? "Aday" : isMilletvekili ? "İttifak / Parti" : "Parti"} Sıralaması — {secimKisa(secim)}</CardTitle></CardHeader>
         <CardContent>
           <div className="space-y-2">
-            {partiData.map((p, idx) => (
-              <div key={p.id} className="flex items-center gap-3">
-                <span className="w-6 text-sm font-medium text-muted-foreground">{idx + 1}.</span>
-                {isGenel && p.foto_url ? (
-                  <img src={p.foto_url} alt={p.ad} className="w-8 h-8 rounded-full object-cover shrink-0 border" style={{ borderColor: p.renk }} />
-                ) : (
-                  <span className="w-3 h-3 rounded shrink-0" style={{ backgroundColor: p.renk }} />
+            {partiData.map((p: any, idx) => (
+              <div key={p.id} className="space-y-1">
+                <div className="flex items-center gap-3">
+                  <span className="w-6 text-sm font-medium text-muted-foreground">{idx + 1}.</span>
+                  {isGenel && p.foto_url ? (
+                    <img src={p.foto_url} alt={p.ad} className="w-8 h-8 rounded-full object-cover shrink-0 border" style={{ borderColor: p.renk }} />
+                  ) : (
+                    <span className="w-3 h-3 rounded shrink-0" style={{ backgroundColor: p.renk }} />
+                  )}
+                  <span className="font-medium flex-1 truncate">{p.ad}</span>
+                  <span className="text-sm tabular-nums">{p.oy.toLocaleString("tr")}</span>
+                  <Badge variant="secondary" className="tabular-nums">%{p.oran.toFixed(2)}</Badge>
+                </div>
+                {isMilletvekili && Array.isArray(p.alt) && p.alt.length > 0 && (
+                  <div className="ml-12 pl-3 border-l space-y-0.5">
+                    {p.alt.map((s: any) => (
+                      <div key={s.id} className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <span className="w-2 h-2 rounded shrink-0" style={{ backgroundColor: s.renk }} />
+                        <span className="flex-1 truncate">{s.ad}</span>
+                        <span className="tabular-nums">{s.oy.toLocaleString("tr")}</span>
+                        <span className="tabular-nums">%{s.oran.toFixed(2)}</span>
+                      </div>
+                    ))}
+                  </div>
                 )}
-                <span className="font-medium flex-1 truncate">{p.ad}</span>
-                <span className="text-sm tabular-nums">{p.oy.toLocaleString("tr")}</span>
-                <Badge variant="secondary" className="tabular-nums">%{p.oran.toFixed(2)}</Badge>
               </div>
             ))}
             {partiData.length === 0 && <p className="text-sm text-muted-foreground">Veri yok.</p>}
