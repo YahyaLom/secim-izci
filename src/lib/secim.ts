@@ -1,6 +1,6 @@
 import type { Database } from "@/integrations/supabase/types";
 
-export type SecimTuru = "il_belediye" | "ilce_belediye" | "meclis" | "cumhurbaskanligi" | "milletvekili";
+export type SecimTuru = "il_belediye" | "ilce_belediye" | "meclis" | "cumhurbaskanligi";
 export type AppMode = "yerel" | "genel";
 
 export const SECIM_TURLERI: { value: SecimTuru; label: string; kisa: string }[] = [
@@ -8,11 +8,10 @@ export const SECIM_TURLERI: { value: SecimTuru; label: string; kisa: string }[] 
   { value: "ilce_belediye", label: "İlçe Belediye Başkanlığı", kisa: "İlçe Belediye" },
   { value: "meclis", label: "Belediye Meclis Üyeliği", kisa: "Meclis" },
   { value: "cumhurbaskanligi", label: "Cumhurbaşkanlığı", kisa: "Cumhurbaşkanlığı" },
-  { value: "milletvekili", label: "Milletvekilliği", kisa: "Milletvekili" },
 ];
 
 export const YEREL_TURLERI: SecimTuru[] = ["il_belediye", "ilce_belediye", "meclis"];
-export const GENEL_TURLERI: SecimTuru[] = ["cumhurbaskanligi", "milletvekili"];
+export const GENEL_TURLERI: SecimTuru[] = ["cumhurbaskanligi"];
 
 export const turleriForMode = (mode: AppMode): SecimTuru[] =>
   mode === "genel" ? GENEL_TURLERI : YEREL_TURLERI;

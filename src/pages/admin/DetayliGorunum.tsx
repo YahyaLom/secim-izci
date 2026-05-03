@@ -8,19 +8,17 @@ import { ArrowLeft, MapPin, Vote, Users, CheckCircle2, AlertTriangle, Activity, 
 import { geoMercator, geoIdentity, geoPath } from "d3-geo";
 import { SECIM_TURLERI, SecimTuru, secimKisa, turleriForMode, AppMode } from "@/lib/secim";
 import { useIlAdminIller } from "@/hooks/useIlAdminIller";
-import { meclisDagilimi, ilMilletvekiliDagilimi, barajiGecenler } from "@/lib/dagilim";
 
-interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; ittifak_id?: string | null; }
+interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; }
 interface Aday { id: string; ad: string; foto_url: string | null; ittifak_id: string | null; bagimsiz: boolean; sira: number | null; secim_turu: string; kisaltma?: string | null; renk?: string | null; }
 interface Ittifak { id: string; ad: string; kisaltma: string | null; renk: string | null; }
 interface AdayOy { id: string; sandik_id: string; aday_id: string; oy_sayisi: number; secim_turu: SecimTuru; }
-interface Il { id: string; ad: string; milletvekili_sayisi?: number | null; }
+interface Il { id: string; ad: string; }
 interface Ilce { id: string; ad: string; il_id: string; }
 interface Okul { id: string; ad: string; ilce_id: string; }
 interface Sandik { id: string; okul_id: string; sandik_no: string; toplam_secmen: number; }
 interface Sonuc { id: string; sandik_id: string; kullanilan_oy: number; gecersiz_oy: number; secim_turu: SecimTuru; }
 interface Oy { id: string; sandik_id: string; parti_id: string; oy_sayisi: number; secim_turu: SecimTuru; }
-interface MeclisKap { id: string; il_id: string | null; ilce_id: string | null; toplam_uye: number; kontenjan_override: number | null; }
 
 // Türkçe karakter normalize: harita "name" alanı vs DB il adlarını eşlemek için
 const normalize = (s: string) =>
@@ -57,7 +55,6 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
   const [ittifaklar, setIttifaklar] = useState<Ittifak[]>([]);
   const [adayOylari, setAdayOylari] = useState<AdayOy[]>([]);
   const [geo, setGeo] = useState<any>(null);
-  const [meclisKap, setMeclisKap] = useState<MeclisKap[]>([]);
   const [ilceGeo, setIlceGeo] = useState<any>(null);
   const [ilceGeoLoading, setIlceGeoLoading] = useState(false);
   const [hoverIlceId, setHoverIlceId] = useState<string | null>(null);
@@ -71,18 +68,17 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
 
   useEffect(() => {
     (async () => {
-      const [il, ilc, ok, sa, so, pa, oy, ad, it, ao, mk] = await Promise.all([
-        supabase.from("iller").select("id, ad, milletvekili_sayisi").order("ad"),
+      const [il, ilc, ok, sa, so, pa, oy, ad, it, ao] = await Promise.all([
+        supabase.from("iller").select("id, ad").order("ad"),
         supabase.from("ilceler").select("id, ad, il_id"),
         supabase.from("okullar").select("id, ad, ilce_id"),
         supabase.from("sandiklar").select("id, okul_id, sandik_no, toplam_secmen"),
         supabase.from("sandik_sonuclari").select("id, sandik_id, kullanilan_oy, gecersiz_oy, secim_turu"),
-        supabase.from("partiler").select("id, ad, kisaltma, renk, sira, ittifak_id").order("sira"),
+        supabase.from("partiler").select("id, ad, kisaltma, renk, sira").order("sira"),
         supabase.from("parti_oylari").select("id, sandik_id, parti_id, oy_sayisi, secim_turu"),
         supabase.from("adaylar").select("*").order("sira"),
         supabase.from("ittifaklar").select("*"),
         supabase.from("aday_oylari").select("id, sandik_id, aday_id, oy_sayisi, secim_turu"),
-        supabase.from("meclis_kapasite" as any).select("*"),
       ]);
       setIller((il.data ?? []) as any);
       setIlceler((ilc.data ?? []) as any);
@@ -94,7 +90,6 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       setAdaylar((ad.data ?? []) as any);
       setIttifaklar((it.data ?? []) as any);
       setAdayOylari((ao.data ?? []) as any);
-      setMeclisKap((mk.data ?? []) as any);
     })();
     fetch("/maps/tr-cities.json").then((r) => r.json()).then(setGeo).catch(() => setGeo(null));
   }, []);
@@ -371,122 +366,6 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
 
   const hoverIl = hoverIlId ? ilSonucMap[hoverIlId] : null;
   const hoverIlAd = hoverIlId ? iller.find((i) => i.id === hoverIlId)?.ad : null;
-
-  // ====== Koltuk dağılımı (D'Hondt + baraj + kontenjan) ======
-
-  // 1) Yerel meclis dağılımı (seçili il veya ilçe) — sadece secim === 'meclis' için
-  const meclisAgg = useMemo(() => {
-    if (secim !== "meclis") return null;
-    if (!seciliIlId && !seciliIlceId) return null;
-
-    // Hangi kapasite satırını kullanacağız?
-    let kap: MeclisKap | undefined;
-    let oylar: Record<string, number> = {};
-    let title = "";
-    if (seciliIlceId) {
-      kap = meclisKap.find((k) => k.ilce_id === seciliIlceId);
-      // ilçenin meclis oyları
-      const okulIds = okullar.filter((o) => o.ilce_id === seciliIlceId).map((o) => o.id);
-      const sIds = new Set(sandiklar.filter((s) => okulIds.includes(s.okul_id)).map((s) => s.id));
-      oylar = {};
-      oylarBySecim.forEach((o) => {
-        if (!sIds.has(o.sandik_id)) return;
-        oylar[o.parti_id] = (oylar[o.parti_id] || 0) + (o.oy_sayisi || 0);
-      });
-      title = `${ilceById[seciliIlceId]?.ad ?? "İlçe"} İlçe Meclisi`;
-    } else if (seciliIlId) {
-      kap = meclisKap.find((k) => k.il_id === seciliIlId);
-      const sIds = ilSandikIds[seciliIlId] ?? new Set<string>();
-      oylar = {};
-      oylarBySecim.forEach((o) => {
-        if (!sIds.has(o.sandik_id)) return;
-        oylar[o.parti_id] = (oylar[o.parti_id] || 0) + (o.oy_sayisi || 0);
-      });
-      title = `${iller.find((i) => i.id === seciliIlId)?.ad ?? "İl"} Belediye Meclisi`;
-    }
-    if (!kap || kap.toplam_uye <= 0) return { yok: true as const, title };
-
-    const res = meclisDagilimi({
-      meclisOylar: oylar,
-      toplamUye: kap.toplam_uye,
-      kontenjanOverride: kap.kontenjan_override,
-    });
-    const ranking = Object.entries(res.koltuklar)
-      .map(([pid, k]) => ({ parti: partiById[pid], koltuk: k }))
-      .filter((r) => r.parti && r.koltuk > 0)
-      .sort((a, b) => b.koltuk - a.koltuk);
-    return { yok: false as const, title, kap, res, ranking };
-  }, [secim, seciliIlId, seciliIlceId, meclisKap, oylarBySecim, okullar, sandiklar, ilSandikIds, partiById, iller, ilceById]);
-
-  // 2) Milletvekili dağılımı — secim === 'milletvekili'
-  // Önce ülke geneli baraj setini hesapla (bütün partilerin ülke geneli oyu)
-  const ulkeGeneliVekilOylar = useMemo(() => {
-    if (secim !== "milletvekili") return {};
-    const sums: Record<string, number> = {};
-    oylarBySecim.forEach((o) => { sums[o.parti_id] = (sums[o.parti_id] || 0) + (o.oy_sayisi || 0); });
-    return sums;
-  }, [oylarBySecim, secim]);
-
-  const partiIttifakMap = useMemo(() => {
-    const m: Record<string, string | null> = {};
-    partiler.forEach((p) => { m[p.id] = p.ittifak_id ?? null; });
-    return m;
-  }, [partiler]);
-
-  const barajGecenler = useMemo(() => {
-    if (secim !== "milletvekili") return new Set<string>();
-    return barajiGecenler({
-      ulkeGeneliOylar: ulkeGeneliVekilOylar,
-      partiIttifak: partiIttifakMap,
-      esikYuzde: 7,
-    });
-  }, [secim, ulkeGeneliVekilOylar, partiIttifakMap]);
-
-  // Türkiye geneli vekil dağılımı (illerin toplamı)
-  const turkiyeVekilDagilim = useMemo(() => {
-    if (secim !== "milletvekili") return null;
-    const total: Record<string, number> = {};
-    let toplamVekil = 0;
-    iller.forEach((il) => {
-      const sIds = ilSandikIds[il.id] ?? new Set<string>();
-      const ilOylar: Record<string, number> = {};
-      oylarBySecim.forEach((o) => {
-        if (!sIds.has(o.sandik_id)) return;
-        ilOylar[o.parti_id] = (ilOylar[o.parti_id] || 0) + (o.oy_sayisi || 0);
-      });
-      const dist = ilMilletvekiliDagilimi({
-        ilOylar,
-        ilVekilSayisi: il.milletvekili_sayisi ?? 0,
-        geçenPartiIds: barajGecenler,
-      });
-      Object.entries(dist).forEach(([pid, k]) => { total[pid] = (total[pid] || 0) + k; });
-      toplamVekil += il.milletvekili_sayisi ?? 0;
-    });
-    const ranking = Object.entries(total)
-      .map(([pid, k]) => ({ parti: partiById[pid], koltuk: k }))
-      .filter((r) => r.parti && r.koltuk > 0)
-      .sort((a, b) => b.koltuk - a.koltuk);
-    return { ranking, toplamVekil };
-  }, [secim, iller, ilSandikIds, oylarBySecim, barajGecenler, partiById]);
-
-  // Seçili il vekil dağılımı
-  const ilVekilDagilim = useMemo(() => {
-    if (secim !== "milletvekili" || !seciliIlId) return null;
-    const il = iller.find((i) => i.id === seciliIlId);
-    if (!il || (il.milletvekili_sayisi ?? 0) <= 0) return { yok: true as const };
-    const sIds = ilSandikIds[seciliIlId] ?? new Set<string>();
-    const ilOylar: Record<string, number> = {};
-    oylarBySecim.forEach((o) => {
-      if (!sIds.has(o.sandik_id)) return;
-      ilOylar[o.parti_id] = (ilOylar[o.parti_id] || 0) + (o.oy_sayisi || 0);
-    });
-    const dist = ilMilletvekiliDagilimi({ ilOylar, ilVekilSayisi: il.milletvekili_sayisi ?? 0, geçenPartiIds: barajGecenler });
-    const ranking = Object.entries(dist)
-      .map(([pid, k]) => ({ parti: partiById[pid], koltuk: k }))
-      .filter((r) => r.parti && r.koltuk > 0)
-      .sort((a, b) => b.koltuk - a.koltuk);
-    return { yok: false as const, toplam: il.milletvekili_sayisi ?? 0, ranking };
-  }, [secim, seciliIlId, iller, ilSandikIds, oylarBySecim, barajGecenler, partiById]);
 
   return (
     <div className="space-y-4">
@@ -847,75 +726,6 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
                 <p>Sandık: <strong className="text-foreground">{seciliIlAgg.giriliSandikSayisi}/{seciliIlAgg.toplamSandik}</strong></p>
                 <p>Geçerli oy: <strong className="text-foreground">{seciliIlAgg.toplamGecerli.toLocaleString("tr")}</strong></p>
                 <p>Geçersiz: <strong className="text-foreground">{seciliIlAgg.gecersiz.toLocaleString("tr")}</strong></p>
-              </div>
-            )}
-
-            {/* ===== Koltuk dağılımı kartı ===== */}
-            {secim === "meclis" && meclisAgg && (
-              <div className="border-t pt-3 mt-3 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-semibold">
-                  <Trophy className="w-3.5 h-3.5 text-primary" /> Meclis Dağılımı — {meclisAgg.title}
-                </div>
-                {meclisAgg.yok ? (
-                  <p className="text-xs text-muted-foreground">Bu bölge için meclis kapasitesi tanımlı değil. Süperadmin → Coğrafya menüsünden ekleyebilirsiniz.</p>
-                ) : (
-                  <>
-                    <p className="text-[11px] text-muted-foreground">
-                      Toplam {meclisAgg.kap?.toplam_uye} üye · Kontenjan {meclisAgg.res!.kontenjan} · D'Hondt {meclisAgg.res!.dhondtKoltuk} · Baraj %10
-                    </p>
-                    {meclisAgg.ranking.length === 0 ? (
-                      <p className="text-xs text-muted-foreground">Henüz veri yok.</p>
-                    ) : meclisAgg.ranking.map((r, idx) => (
-                      <div key={r.parti.id} className="flex items-center gap-2 text-sm">
-                        <span className="w-5 text-xs font-semibold text-muted-foreground">{idx + 1}</span>
-                        <span className="w-3 h-3 rounded shrink-0" style={{ backgroundColor: r.parti.renk || "#888" }} />
-                        <span className="font-medium flex-1 truncate">{r.parti.kisaltma || r.parti.ad}</span>
-                        <Badge variant="secondary" className="tabular-nums text-xs">{r.koltuk} üye</Badge>
-                      </div>
-                    ))}
-                  </>
-                )}
-              </div>
-            )}
-
-            {secim === "milletvekili" && (seciliIl ? ilVekilDagilim : turkiyeVekilDagilim) && (
-              <div className="border-t pt-3 mt-3 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-semibold">
-                  <Trophy className="w-3.5 h-3.5 text-primary" /> Milletvekili Dağılımı — {seciliIl ? seciliIl.ad : "Türkiye Geneli"}
-                </div>
-                {seciliIl ? (
-                  ilVekilDagilim!.yok ? (
-                    <p className="text-xs text-muted-foreground">Bu il için milletvekili sayısı tanımlı değil. Süperadmin → Coğrafya'dan ayarlayın.</p>
-                  ) : (
-                    <>
-                      <p className="text-[11px] text-muted-foreground">Toplam {ilVekilDagilim!.toplam} vekil · Baraj %7 (ittifak dahil)</p>
-                      {ilVekilDagilim!.ranking.length === 0 ? (
-                        <p className="text-xs text-muted-foreground">Barajı geçen parti yok veya veri girilmemiş.</p>
-                      ) : ilVekilDagilim!.ranking.map((r, idx) => (
-                        <div key={r.parti.id} className="flex items-center gap-2 text-sm">
-                          <span className="w-5 text-xs font-semibold text-muted-foreground">{idx + 1}</span>
-                          <span className="w-3 h-3 rounded shrink-0" style={{ backgroundColor: r.parti.renk || "#888" }} />
-                          <span className="font-medium flex-1 truncate">{r.parti.kisaltma || r.parti.ad}</span>
-                          <Badge variant="secondary" className="tabular-nums text-xs">{r.koltuk} vekil</Badge>
-                        </div>
-                      ))}
-                    </>
-                  )
-                ) : (
-                  <>
-                    <p className="text-[11px] text-muted-foreground">Toplam {turkiyeVekilDagilim!.toplamVekil} vekil · Baraj %7 (ittifak dahil)</p>
-                    {turkiyeVekilDagilim!.ranking.length === 0 ? (
-                      <p className="text-xs text-muted-foreground">Henüz veri yok.</p>
-                    ) : turkiyeVekilDagilim!.ranking.map((r, idx) => (
-                      <div key={r.parti.id} className="flex items-center gap-2 text-sm">
-                        <span className="w-5 text-xs font-semibold text-muted-foreground">{idx + 1}</span>
-                        <span className="w-3 h-3 rounded shrink-0" style={{ backgroundColor: r.parti.renk || "#888" }} />
-                        <span className="font-medium flex-1 truncate">{r.parti.kisaltma || r.parti.ad}</span>
-                        <Badge variant="secondary" className="tabular-nums text-xs">{r.koltuk} vekil</Badge>
-                      </div>
-                    ))}
-                  </>
-                )}
               </div>
             )}
           </CardContent>

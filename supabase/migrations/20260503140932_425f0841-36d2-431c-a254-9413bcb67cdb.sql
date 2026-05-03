@@ -1,1 +1,0 @@
-ALTER TYPE public.secim_turu ADD VALUE IF NOT EXISTS 'milletvekili';

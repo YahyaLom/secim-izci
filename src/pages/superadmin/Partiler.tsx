@@ -12,20 +12,12 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Pencil, Plus, Trash2, Upload, ImageIcon, Globe, MapPin } from "lucide-react";
 import { SECIM_TURLERI, YEREL_TURLERI, SecimTuru, secimKisa, KapsamRow } from "@/lib/secim";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-// Kapsam yönetiminde gözüken seçim türleri (yerel + milletvekili).
-// Cumhurbaşkanlığı parti değil, aday üzerinden olduğu için listede yok.
-const PARTI_TURLERI = SECIM_TURLERI.filter(
-  (t) => YEREL_TURLERI.includes(t.value) || t.value === "milletvekili",
-);
+const PARTI_TURLERI = SECIM_TURLERI.filter((t) => YEREL_TURLERI.includes(t.value));
 
-interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; logo_url: string | null; ittifak_id: string | null; }
-interface Ittifak { id: string; ad: string; kisaltma: string | null; renk: string | null; }
+interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; logo_url: string | null; }
 interface Il { id: string; ad: string; }
 interface Ilce { id: string; ad: string; il_id: string; }
-interface Aday { id: string; ad: string; secim_turu: string; }
-interface AdayParti { aday_id: string; parti_id: string; }
 
 const MAX_LOGO_BYTES = 300 * 1024;
 
@@ -34,12 +26,9 @@ const Partiler = () => {
   const [kapsam, setKapsam] = useState<KapsamRow[]>([]);
   const [iller, setIller] = useState<Il[]>([]);
   const [ilceler, setIlceler] = useState<Ilce[]>([]);
-  const [ittifaklar, setIttifaklar] = useState<Ittifak[]>([]);
-  const [adaylar, setAdaylar] = useState<Aday[]>([]);
-  const [adayPartileri, setAdayPartileri] = useState<AdayParti[]>([]);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Parti | null>(null);
-  const [form, setForm] = useState({ ad: "", kisaltma: "", renk: "#3b82f6", sira: 0, logo_url: "" as string | null, ittifak_id: "none" as string });
+  const [form, setForm] = useState({ ad: "", kisaltma: "", renk: "#3b82f6", sira: 0, logo_url: "" as string | null });
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -47,27 +36,21 @@ const Partiler = () => {
   const [scopeParti, setScopeParti] = useState<Parti | null>(null);
 
   const load = async () => {
-    const [{ data: pa }, { data: kp }, { data: il }, { data: ilc }, { data: it }, { data: ad }, { data: ap }] = await Promise.all([
+    const [{ data: pa }, { data: kp }, { data: il }, { data: ilc }] = await Promise.all([
       supabase.from("partiler").select("*").order("sira"),
       supabase.from("parti_secim_kapsam").select("*"),
       supabase.from("iller").select("*").order("plaka"),
       supabase.from("ilceler").select("*"),
-      supabase.from("ittifaklar").select("*").order("ad"),
-      supabase.from("adaylar").select("id, ad, secim_turu"),
-      supabase.from("aday_partileri").select("aday_id, parti_id"),
     ]);
     setList(pa ?? []);
     setKapsam((kp ?? []) as any);
     setIller((il ?? []) as any);
     setIlceler((ilc ?? []) as any);
-    setIttifaklar((it ?? []) as any);
-    setAdaylar((ad ?? []) as any);
-    setAdayPartileri((ap ?? []) as any);
   };
   useEffect(() => { load(); }, []);
 
-  const openCreate = () => { setEditing(null); setForm({ ad: "", kisaltma: "", renk: "#3b82f6", sira: list.length, logo_url: null, ittifak_id: "none" }); setOpen(true); };
-  const openEdit = (p: Parti) => { setEditing(p); setForm({ ad: p.ad, kisaltma: p.kisaltma ?? "", renk: p.renk ?? "#3b82f6", sira: p.sira ?? 0, logo_url: p.logo_url, ittifak_id: p.ittifak_id ?? "none" }); setOpen(true); };
+  const openCreate = () => { setEditing(null); setForm({ ad: "", kisaltma: "", renk: "#3b82f6", sira: list.length, logo_url: null }); setOpen(true); };
+  const openEdit = (p: Parti) => { setEditing(p); setForm({ ad: p.ad, kisaltma: p.kisaltma ?? "", renk: p.renk ?? "#3b82f6", sira: p.sira ?? 0, logo_url: p.logo_url }); setOpen(true); };
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]; if (!file) return;
@@ -87,10 +70,7 @@ const Partiler = () => {
 
   const save = async () => {
     if (!form.ad.trim()) return toast.error("Parti adı zorunlu");
-    const payload: any = {
-      ad: form.ad, kisaltma: form.kisaltma, renk: form.renk, sira: form.sira, logo_url: form.logo_url,
-      ittifak_id: form.ittifak_id === "none" ? null : form.ittifak_id,
-    };
+    const payload = { ad: form.ad, kisaltma: form.kisaltma, renk: form.renk, sira: form.sira, logo_url: form.logo_url };
     if (editing) {
       const { error } = await supabase.from("partiler").update(payload).eq("id", editing.id);
       if (error) return toast.error(error.message);
@@ -98,7 +78,7 @@ const Partiler = () => {
     } else {
       const { error } = await supabase.from("partiler").insert(payload);
       if (error) return toast.error(error.message);
-      toast.success("Parti eklendi (varsayılan seçim türlerinde Türkiye geneli kapsam atandı)");
+      toast.success("Parti eklendi (3 seçim türünde Türkiye geneli kapsam atandı)");
     }
     setOpen(false);
     load();
@@ -118,18 +98,6 @@ const Partiler = () => {
   const kapsamOzet = (parti_id: string) => {
     const sums: string[] = [];
     for (const t of SECIM_TURLERI) {
-      if (t.value === "cumhurbaskanligi") {
-        // Cumhurbaşkanlığı parti-kapsam tablosunda yok; aday_partileri üzerinden bakılır.
-        const desteklenenAdayIds = adayPartileri
-          .filter((ap) => ap.parti_id === parti_id)
-          .map((ap) => ap.aday_id);
-        const adaylarDesteklenen = adaylar.filter(
-          (a) => a.secim_turu === "cumhurbaskanligi" && desteklenenAdayIds.includes(a.id),
-        );
-        if (adaylarDesteklenen.length === 0) sums.push(`${t.kisa}: yok`);
-        else sums.push(`${t.kisa}: var (${adaylarDesteklenen.map((a) => a.ad).join(", ")})`);
-        continue;
-      }
       const rows = kapsam.filter((k) => k.parti_id === parti_id && k.secim_turu === t.value);
       if (rows.length === 0) sums.push(`${t.kisa}: yok`);
       else if (rows.some((r) => r.il_id === null && r.ilce_id === null)) sums.push(`${t.kisa}: 🇹🇷`);
@@ -158,17 +126,6 @@ const Partiler = () => {
               <div className="grid grid-cols-2 gap-3">
                 <div><Label>Renk</Label><Input type="color" value={form.renk} onChange={(e) => setForm({ ...form, renk: e.target.value })} /></div>
                 <div><Label>Sıra</Label><Input type="number" value={form.sira} onChange={(e) => setForm({ ...form, sira: parseInt(e.target.value) || 0 })} /></div>
-              </div>
-              <div>
-                <Label>İttifak (opsiyonel)</Label>
-                <Select value={form.ittifak_id} onValueChange={(v) => setForm({ ...form, ittifak_id: v })}>
-                  <SelectTrigger><SelectValue placeholder="İttifaksız" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">İttifaksız</SelectItem>
-                    {ittifaklar.map((i) => <SelectItem key={i.id} value={i.id}>{i.ad}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-                <p className="text-[11px] text-muted-foreground mt-1">Genel seçimde %7 ülke barajı için kullanılır. Bir ittifak üyesi parti, ittifakı barajı geçtiyse vekil hesabına dahil edilir (kendi oyu ile).</p>
               </div>
               <div>
                 <Label>Parti Logosu (max 300 KB)</Label>
@@ -250,11 +207,9 @@ const KapsamDialog = ({ parti, rows, iller, ilceler, onClose }: {
       il_belediye: { allTurkey: false, ilIds: new Set(), ilceIds: new Set() },
       ilce_belediye: { allTurkey: false, ilIds: new Set(), ilceIds: new Set() },
       meclis: { allTurkey: false, ilIds: new Set(), ilceIds: new Set() },
-      milletvekili: { allTurkey: false, ilIds: new Set(), ilceIds: new Set() },
     };
     for (const row of rows) {
       const s = r[row.secim_turu];
-      if (!s) continue;
       if (row.il_id === null && row.ilce_id === null) s.allTurkey = true;
       else if (row.ilce_id) s.ilceIds.add(row.ilce_id);
       else if (row.il_id) s.ilIds.add(row.il_id);
@@ -318,7 +273,7 @@ const KapsamDialog = ({ parti, rows, iller, ilceler, onClose }: {
           <p className="text-xs text-muted-foreground">Her seçim türü için ayrı belirleyin. "Tüm Türkiye" açıksa il/ilçe seçimi göz ardı edilir.</p>
         </DialogHeader>
         <Tabs value={tab} onValueChange={(v) => setTab(v as SecimTuru)} className="flex-1 flex flex-col min-h-0">
-          <TabsList className="grid w-full h-auto" style={{ gridTemplateColumns: `repeat(${PARTI_TURLERI.length}, minmax(0, 1fr))` }}>
+          <TabsList className="grid w-full grid-cols-3 h-auto">
             {PARTI_TURLERI.map((t) => (
               <TabsTrigger key={t.value} value={t.value} className="text-xs sm:text-sm py-2">{t.kisa}</TabsTrigger>
             ))}

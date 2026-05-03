@@ -205,21 +205,18 @@ export type Database = {
           ad: string
           created_at: string
           id: string
-          milletvekili_sayisi: number
           plaka: number | null
         }
         Insert: {
           ad: string
           created_at?: string
           id?: string
-          milletvekili_sayisi?: number
           plaka?: number | null
         }
         Update: {
           ad?: string
           created_at?: string
           id?: string
-          milletvekili_sayisi?: number
           plaka?: number | null
         }
         Relationships: []
@@ -247,51 +244,6 @@ export type Database = {
           renk?: string | null
         }
         Relationships: []
-      }
-      meclis_kapasite: {
-        Row: {
-          created_at: string
-          id: string
-          il_id: string | null
-          ilce_id: string | null
-          kontenjan_override: number | null
-          toplam_uye: number
-          updated_at: string
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          il_id?: string | null
-          ilce_id?: string | null
-          kontenjan_override?: number | null
-          toplam_uye?: number
-          updated_at?: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          il_id?: string | null
-          ilce_id?: string | null
-          kontenjan_override?: number | null
-          toplam_uye?: number
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "meclis_kapasite_il_id_fkey"
-            columns: ["il_id"]
-            isOneToOne: false
-            referencedRelation: "iller"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "meclis_kapasite_ilce_id_fkey"
-            columns: ["ilce_id"]
-            isOneToOne: false
-            referencedRelation: "ilceler"
-            referencedColumns: ["id"]
-          },
-        ]
       }
       musahit_sandik: {
         Row: {
@@ -449,7 +401,6 @@ export type Database = {
           ad: string
           created_at: string
           id: string
-          ittifak_id: string | null
           kisaltma: string | null
           logo_url: string | null
           renk: string | null
@@ -459,7 +410,6 @@ export type Database = {
           ad: string
           created_at?: string
           id?: string
-          ittifak_id?: string | null
           kisaltma?: string | null
           logo_url?: string | null
           renk?: string | null
@@ -469,21 +419,12 @@ export type Database = {
           ad?: string
           created_at?: string
           id?: string
-          ittifak_id?: string | null
           kisaltma?: string | null
           logo_url?: string | null
           renk?: string | null
           sira?: number | null
         }
-        Relationships: [
-          {
-            foreignKeyName: "partiler_ittifak_id_fkey"
-            columns: ["ittifak_id"]
-            isOneToOne: false
-            referencedRelation: "ittifaklar"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       profiles: {
         Row: {
@@ -663,7 +604,6 @@ export type Database = {
         | "ilce_belediye"
         | "meclis"
         | "cumhurbaskanligi"
-        | "milletvekili"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -804,7 +744,6 @@ export const Constants = {
         "ilce_belediye",
         "meclis",
         "cumhurbaskanligi",
-        "milletvekili",
       ],
     },
   },
