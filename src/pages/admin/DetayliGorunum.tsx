@@ -75,7 +75,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
         supabase.from("okullar").select("id, ad, ilce_id"),
         supabase.from("sandiklar").select("id, okul_id, sandik_no, toplam_secmen"),
         supabase.from("sandik_sonuclari").select("id, sandik_id, kullanilan_oy, gecersiz_oy, secim_turu"),
-        supabase.from("partiler").select("id, ad, kisaltma, renk, sira").order("sira"),
+        supabase.from("partiler").select("id, ad, kisaltma, renk, sira, ittifak_id").order("sira"),
         supabase.from("parti_oylari").select("id, sandik_id, parti_id, oy_sayisi, secim_turu"),
         supabase.from("adaylar").select("*").order("sira"),
         supabase.from("ittifaklar").select("*"),
