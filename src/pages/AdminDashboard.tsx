@@ -256,20 +256,34 @@ const Ozet = ({ viewMode }: { viewMode: AppMode }) => {
       </div>
 
       <Card>
-        <CardHeader><CardTitle className="text-base">{isGenel ? "Aday" : "Parti"} Sıralaması — {secimKisa(secim)}</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-base">{isGenel ? "Aday" : isMilletvekili ? "İttifak / Parti" : "Parti"} Sıralaması — {secimKisa(secim)}</CardTitle></CardHeader>
         <CardContent>
           <div className="space-y-2">
-            {partiData.map((p, idx) => (
-              <div key={p.id} className="flex items-center gap-3">
-                <span className="w-6 text-sm font-medium text-muted-foreground">{idx + 1}.</span>
-                {isGenel && p.foto_url ? (
-                  <img src={p.foto_url} alt={p.ad} className="w-8 h-8 rounded-full object-cover shrink-0 border" style={{ borderColor: p.renk }} />
-                ) : (
-                  <span className="w-3 h-3 rounded shrink-0" style={{ backgroundColor: p.renk }} />
+            {partiData.map((p: any, idx) => (
+              <div key={p.id} className="space-y-1">
+                <div className="flex items-center gap-3">
+                  <span className="w-6 text-sm font-medium text-muted-foreground">{idx + 1}.</span>
+                  {isGenel && p.foto_url ? (
+                    <img src={p.foto_url} alt={p.ad} className="w-8 h-8 rounded-full object-cover shrink-0 border" style={{ borderColor: p.renk }} />
+                  ) : (
+                    <span className="w-3 h-3 rounded shrink-0" style={{ backgroundColor: p.renk }} />
+                  )}
+                  <span className="font-medium flex-1 truncate">{p.ad}</span>
+                  <span className="text-sm tabular-nums">{p.oy.toLocaleString("tr")}</span>
+                  <Badge variant="secondary" className="tabular-nums">%{p.oran.toFixed(2)}</Badge>
+                </div>
+                {isMilletvekili && Array.isArray(p.alt) && p.alt.length > 0 && (
+                  <div className="ml-12 pl-3 border-l space-y-0.5">
+                    {p.alt.map((s: any) => (
+                      <div key={s.id} className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <span className="w-2 h-2 rounded shrink-0" style={{ backgroundColor: s.renk }} />
+                        <span className="flex-1 truncate">{s.ad}</span>
+                        <span className="tabular-nums">{s.oy.toLocaleString("tr")}</span>
+                        <span className="tabular-nums">%{s.oran.toFixed(2)}</span>
+                      </div>
+                    ))}
+                  </div>
                 )}
-                <span className="font-medium flex-1 truncate">{p.ad}</span>
-                <span className="text-sm tabular-nums">{p.oy.toLocaleString("tr")}</span>
-                <Badge variant="secondary" className="tabular-nums">%{p.oran.toFixed(2)}</Badge>
               </div>
             ))}
             {partiData.length === 0 && <p className="text-sm text-muted-foreground">Veri yok.</p>}
