@@ -918,6 +918,32 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
                 {vekilDagilim.rows.length === 0 ? (
                   <p className="text-xs text-muted-foreground py-2 text-center">Henüz oy verisi yok.</p>
                 ) : (
+                  <>
+                    <div className="rounded-lg border bg-background/40 p-2">
+                      <ParlamentoChart
+                        seats={vekilDagilim.rows
+                          .filter((r) => r.vekil > 0)
+                          .map((r) => ({
+                            parti_id: r.parti_id,
+                            ad: r.ad,
+                            kisaltma: r.kisaltma,
+                            renk: r.renk,
+                            vekil: r.vekil,
+                          }))}
+                        toplamSandalye={vekilDagilim.toplamSandalye}
+                      />
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 justify-center mt-1">
+                        {vekilDagilim.rows
+                          .filter((r) => r.vekil > 0)
+                          .map((r) => (
+                            <div key={r.parti_id} className="flex items-center gap-1 text-[10px]">
+                              <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: r.renk }} />
+                              <span className="font-medium">{r.kisaltma || r.ad}</span>
+                              <span className="text-muted-foreground tabular-nums">{r.vekil}</span>
+                            </div>
+                          ))}
+                      </div>
+                    </div>
                   <div className="space-y-1">
                     {vekilDagilim.rows.map((r) => (
                       <div
@@ -954,6 +980,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
                       </div>
                     ))}
                   </div>
+                  </>
                 )}
               </div>
             )}
