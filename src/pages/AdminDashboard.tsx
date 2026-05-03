@@ -102,6 +102,7 @@ const Ozet = ({ viewMode }: { viewMode: AppMode }) => {
   const scopedOylar = useMemo(() => ds.oylar.filter((o) => sandikIds.has(o.sandik_id) && o.secim_turu === secim), [ds.oylar, sandikIds, secim]);
   const scopedAdayOylari = useMemo(() => ds.adayOylari.filter((o) => sandikIds.has(o.sandik_id) && o.secim_turu === secim), [ds.adayOylari, sandikIds, secim]);
   const isGenel = secim === "cumhurbaskanligi";
+  const isMilletvekili = secim === "milletvekili";
 
   const totals = useMemo(() => {
     const tSecmen = scopedSandiklar.reduce((a, s) => a + (s.toplam_secmen || 0), 0);
@@ -136,12 +137,26 @@ const Ozet = ({ viewMode }: { viewMode: AppMode }) => {
     }
     const sums: Record<string, number> = {};
     scopedOylar.forEach((o) => { sums[o.parti_id] = (sums[o.parti_id] || 0) + (o.oy_sayisi || 0); });
+    // Milletvekili modunda ittifaklara grupla → ittifak satırı tek olarak görünsün
+    if (isMilletvekili) {
+      const groups = groupByIttifak(ds.partiler as any, ds.ittifaklar, sums);
+      return groups.map((g) => ({
+        id: g.id,
+        name: g.kisaltma || g.ad,
+        ad: g.ad,
+        oy: g.oy,
+        renk: g.renk,
+        oran: g.oran,
+        foto_url: null as string | null,
+        alt: g.alt,
+      }));
+    }
     const total = Object.values(sums).reduce((a, b) => a + b, 0);
     return ds.partiler.map((p) => {
       const v = sums[p.id] || 0;
-      return { id: p.id, name: p.kisaltma || p.ad, ad: p.ad, oy: v, renk: p.renk || "#3b82f6", oran: total > 0 ? (v / total) * 100 : 0, foto_url: null as string | null };
+      return { id: p.id, name: p.kisaltma || p.ad, ad: p.ad, oy: v, renk: p.renk || "#3b82f6", oran: total > 0 ? (v / total) * 100 : 0, foto_url: null as string | null, alt: [] as any[] };
     }).filter((p) => p.oy > 0).sort((a, b) => b.oy - a.oy);
-  }, [ds.partiler, ds.adaylar, ds.ittifaklar, scopedOylar, scopedAdayOylari, isGenel]);
+  }, [ds.partiler, ds.adaylar, ds.ittifaklar, scopedOylar, scopedAdayOylari, isGenel, isMilletvekili]);
 
   const katilim = totals.tSecmen > 0 ? (totals.tKullanilan / totals.tSecmen) * 100 : 0;
   const giriliSandik = scopedSonuclar.length;
