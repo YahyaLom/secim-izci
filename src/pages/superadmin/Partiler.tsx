@@ -204,13 +204,13 @@ const KapsamDialog = ({ parti, rows, iller, ilceler, onClose }: {
   // local state per tur: { allTurkey: bool, ilIds: Set, ilceIds: Set }
   type TurState = { allTurkey: boolean; ilIds: Set<string>; ilceIds: Set<string> };
   const buildInit = (): Partial<Record<SecimTuru, TurState>> => {
-    const r: Partial<Record<SecimTuru, TurState>> = {
-      il_belediye: { allTurkey: false, ilIds: new Set(), ilceIds: new Set() },
-      ilce_belediye: { allTurkey: false, ilIds: new Set(), ilceIds: new Set() },
-      meclis: { allTurkey: false, ilIds: new Set(), ilceIds: new Set() },
-    };
+    const r: Partial<Record<SecimTuru, TurState>> = {};
+    for (const t of PARTI_TURLERI) {
+      r[t.value] = { allTurkey: false, ilIds: new Set(), ilceIds: new Set() };
+    }
     for (const row of rows) {
       const s = r[row.secim_turu];
+      if (!s) continue;
       if (row.il_id === null && row.ilce_id === null) s.allTurkey = true;
       else if (row.ilce_id) s.ilceIds.add(row.ilce_id);
       else if (row.il_id) s.ilIds.add(row.il_id);
