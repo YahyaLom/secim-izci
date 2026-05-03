@@ -24,6 +24,8 @@ interface Parti { id: string; ad: string; kisaltma: string | null; renk: string 
 interface Ittifak { id: string; ad: string; kisaltma: string | null; renk: string | null; }
 interface Il { id: string; ad: string; }
 interface Ilce { id: string; ad: string; il_id: string; }
+interface Aday { id: string; ad: string; secim_turu: string; }
+interface AdayParti { aday_id: string; parti_id: string; }
 
 const MAX_LOGO_BYTES = 300 * 1024;
 
@@ -33,6 +35,8 @@ const Partiler = () => {
   const [iller, setIller] = useState<Il[]>([]);
   const [ilceler, setIlceler] = useState<Ilce[]>([]);
   const [ittifaklar, setIttifaklar] = useState<Ittifak[]>([]);
+  const [adaylar, setAdaylar] = useState<Aday[]>([]);
+  const [adayPartileri, setAdayPartileri] = useState<AdayParti[]>([]);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Parti | null>(null);
   const [form, setForm] = useState({ ad: "", kisaltma: "", renk: "#3b82f6", sira: 0, logo_url: "" as string | null, ittifak_id: "none" as string });
@@ -43,18 +47,22 @@ const Partiler = () => {
   const [scopeParti, setScopeParti] = useState<Parti | null>(null);
 
   const load = async () => {
-    const [{ data: pa }, { data: kp }, { data: il }, { data: ilc }, { data: it }] = await Promise.all([
+    const [{ data: pa }, { data: kp }, { data: il }, { data: ilc }, { data: it }, { data: ad }, { data: ap }] = await Promise.all([
       supabase.from("partiler").select("*").order("sira"),
       supabase.from("parti_secim_kapsam").select("*"),
       supabase.from("iller").select("*").order("plaka"),
       supabase.from("ilceler").select("*"),
       supabase.from("ittifaklar").select("*").order("ad"),
+      supabase.from("adaylar").select("id, ad, secim_turu"),
+      supabase.from("aday_partileri").select("aday_id, parti_id"),
     ]);
     setList(pa ?? []);
     setKapsam((kp ?? []) as any);
     setIller((il ?? []) as any);
     setIlceler((ilc ?? []) as any);
     setIttifaklar((it ?? []) as any);
+    setAdaylar((ad ?? []) as any);
+    setAdayPartileri((ap ?? []) as any);
   };
   useEffect(() => { load(); }, []);
 
@@ -110,6 +118,18 @@ const Partiler = () => {
   const kapsamOzet = (parti_id: string) => {
     const sums: string[] = [];
     for (const t of SECIM_TURLERI) {
+      if (t.value === "cumhurbaskanligi") {
+        // Cumhurbaşkanlığı parti-kapsam tablosunda yok; aday_partileri üzerinden bakılır.
+        const desteklenenAdayIds = adayPartileri
+          .filter((ap) => ap.parti_id === parti_id)
+          .map((ap) => ap.aday_id);
+        const adaylarDesteklenen = adaylar.filter(
+          (a) => a.secim_turu === "cumhurbaskanligi" && desteklenenAdayIds.includes(a.id),
+        );
+        if (adaylarDesteklenen.length === 0) sums.push(`${t.kisa}: yok`);
+        else sums.push(`${t.kisa}: var (${adaylarDesteklenen.map((a) => a.ad).join(", ")})`);
+        continue;
+      }
       const rows = kapsam.filter((k) => k.parti_id === parti_id && k.secim_turu === t.value);
       if (rows.length === 0) sums.push(`${t.kisa}: yok`);
       else if (rows.some((r) => r.il_id === null && r.ilce_id === null)) sums.push(`${t.kisa}: 🇹🇷`);
