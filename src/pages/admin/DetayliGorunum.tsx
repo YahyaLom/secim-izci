@@ -8,17 +8,19 @@ import { ArrowLeft, MapPin, Vote, Users, CheckCircle2, AlertTriangle, Activity, 
 import { geoMercator, geoIdentity, geoPath } from "d3-geo";
 import { SECIM_TURLERI, SecimTuru, secimKisa, turleriForMode, AppMode } from "@/lib/secim";
 import { useIlAdminIller } from "@/hooks/useIlAdminIller";
+import { meclisDagilimi, ilMilletvekiliDagilimi, barajiGecenler } from "@/lib/dagilim";
 
-interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; }
+interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; ittifak_id?: string | null; }
 interface Aday { id: string; ad: string; foto_url: string | null; ittifak_id: string | null; bagimsiz: boolean; sira: number | null; secim_turu: string; kisaltma?: string | null; renk?: string | null; }
 interface Ittifak { id: string; ad: string; kisaltma: string | null; renk: string | null; }
 interface AdayOy { id: string; sandik_id: string; aday_id: string; oy_sayisi: number; secim_turu: SecimTuru; }
-interface Il { id: string; ad: string; }
+interface Il { id: string; ad: string; milletvekili_sayisi?: number | null; }
 interface Ilce { id: string; ad: string; il_id: string; }
 interface Okul { id: string; ad: string; ilce_id: string; }
 interface Sandik { id: string; okul_id: string; sandik_no: string; toplam_secmen: number; }
 interface Sonuc { id: string; sandik_id: string; kullanilan_oy: number; gecersiz_oy: number; secim_turu: SecimTuru; }
 interface Oy { id: string; sandik_id: string; parti_id: string; oy_sayisi: number; secim_turu: SecimTuru; }
+interface MeclisKap { id: string; il_id: string | null; ilce_id: string | null; toplam_uye: number; kontenjan_override: number | null; }
 
 // Türkçe karakter normalize: harita "name" alanı vs DB il adlarını eşlemek için
 const normalize = (s: string) =>
@@ -55,6 +57,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
   const [ittifaklar, setIttifaklar] = useState<Ittifak[]>([]);
   const [adayOylari, setAdayOylari] = useState<AdayOy[]>([]);
   const [geo, setGeo] = useState<any>(null);
+  const [meclisKap, setMeclisKap] = useState<MeclisKap[]>([]);
   const [ilceGeo, setIlceGeo] = useState<any>(null);
   const [ilceGeoLoading, setIlceGeoLoading] = useState(false);
   const [hoverIlceId, setHoverIlceId] = useState<string | null>(null);
@@ -68,17 +71,18 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
 
   useEffect(() => {
     (async () => {
-      const [il, ilc, ok, sa, so, pa, oy, ad, it, ao] = await Promise.all([
-        supabase.from("iller").select("id, ad").order("ad"),
+      const [il, ilc, ok, sa, so, pa, oy, ad, it, ao, mk] = await Promise.all([
+        supabase.from("iller").select("id, ad, milletvekili_sayisi").order("ad"),
         supabase.from("ilceler").select("id, ad, il_id"),
         supabase.from("okullar").select("id, ad, ilce_id"),
         supabase.from("sandiklar").select("id, okul_id, sandik_no, toplam_secmen"),
         supabase.from("sandik_sonuclari").select("id, sandik_id, kullanilan_oy, gecersiz_oy, secim_turu"),
-        supabase.from("partiler").select("id, ad, kisaltma, renk, sira").order("sira"),
+        supabase.from("partiler").select("id, ad, kisaltma, renk, sira, ittifak_id").order("sira"),
         supabase.from("parti_oylari").select("id, sandik_id, parti_id, oy_sayisi, secim_turu"),
         supabase.from("adaylar").select("*").order("sira"),
         supabase.from("ittifaklar").select("*"),
         supabase.from("aday_oylari").select("id, sandik_id, aday_id, oy_sayisi, secim_turu"),
+        supabase.from("meclis_kapasite" as any).select("*"),
       ]);
       setIller((il.data ?? []) as any);
       setIlceler((ilc.data ?? []) as any);
@@ -90,6 +94,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       setAdaylar((ad.data ?? []) as any);
       setIttifaklar((it.data ?? []) as any);
       setAdayOylari((ao.data ?? []) as any);
+      setMeclisKap((mk.data ?? []) as any);
     })();
     fetch("/maps/tr-cities.json").then((r) => r.json()).then(setGeo).catch(() => setGeo(null));
   }, []);
