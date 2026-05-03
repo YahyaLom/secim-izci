@@ -29,6 +29,9 @@ export interface Aday {
 export interface Ittifak { id: string; ad: string; kisaltma: string | null; renk: string | null; }
 export interface AdayPartiLink { aday_id: string; parti_id: string; }
 
+/** Junction satırı: bir partinin belirli bir seçim türü için bağlı olduğu ittifak. */
+export interface IttifakPartiLink { ittifak_id: string; parti_id: string; secim_turu: SecimTuru; }
+
 export const partiToVotable = (p: Parti): VotableItem => ({
   id: p.id, kind: "parti", ad: p.ad, kisaltma: p.kisaltma, renk: p.renk, logo_url: p.logo_url,
 });
@@ -132,19 +135,58 @@ export const upsertOy = async (
 
 /** Aday/parti tablolarını birlikte yükle */
 export const loadAdayDataset = async () => {
-  const [{ data: a }, { data: i }, { data: ap }] = await Promise.all([
+  const [{ data: a }, { data: i }, { data: ap }, { data: ip }] = await Promise.all([
     supabase.from("adaylar").select("*").order("sira"),
     supabase.from("ittifaklar").select("*"),
     supabase.from("aday_partileri").select("*"),
+    supabase.from("ittifak_partileri" as any).select("*"),
   ]);
   return {
     adaylar: (a ?? []) as Aday[],
     ittifaklar: (i ?? []) as Ittifak[],
     adayPartileri: (ap ?? []) as AdayPartiLink[],
+    ittifakPartileri: (ip ?? []) as unknown as IttifakPartiLink[],
   };
 };
 
 export { YEREL_TURLERI };
+
+// =============================================================================
+//  İttifak ↔ Parti junction yardımcıları
+// =============================================================================
+
+/**
+ * Belirli bir seçim türü için parti.id → ittifak.id eşlemesi üretir.
+ */
+export const buildPartiIttifakMap = (
+  links: IttifakPartiLink[],
+  secim: SecimTuru,
+): Record<string, string> => {
+  const m: Record<string, string> = {};
+  links.forEach((l) => {
+    if (l.secim_turu === secim) m[l.parti_id] = l.ittifak_id;
+  });
+  return m;
+};
+
+/**
+ * Partileri verilen seçim türü için ittifak_id ile dekore et.
+ * Junction'da kayıt yoksa ittifak_id null olur (yani o seçimde bağımsız).
+ */
+export const decoratePartilerWithIttifak = <T extends { id: string }>(
+  partiler: T[],
+  links: IttifakPartiLink[],
+  secim: SecimTuru,
+): (T & { ittifak_id: string | null })[] => {
+  const map = buildPartiIttifakMap(links, secim);
+  return partiler.map((p) => ({ ...p, ittifak_id: map[p.id] ?? null }));
+};
+
+/** İttifakları seçim türüne göre filtrele. */
+export const ittifaklarForSecim = <T extends { secim_turu?: SecimTuru | string | null }>(
+  ittifaklar: T[],
+  secim: SecimTuru,
+): T[] => ittifaklar.filter((i) => !i.secim_turu || i.secim_turu === secim);
 
 // =============================================================================
 //  İttifak gruplama (milletvekili sonuçları için)

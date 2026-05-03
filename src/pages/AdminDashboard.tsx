@@ -13,7 +13,7 @@ import { Users, Vote as VoteIcon, AlertTriangle, CheckCircle2, ArrowLeft } from 
 import { SECIM_TURLERI, SecimTuru, secimKisa, turleriForMode, modeLabel, AppMode } from "@/lib/secim";
 import { useAppMode } from "@/hooks/useAppMode";
 import { useIlAdminIller } from "@/hooks/useIlAdminIller";
-import { groupByIttifak } from "@/lib/secimVeri";
+import { groupByIttifak, IttifakPartiLink, decoratePartilerWithIttifak, ittifaklarForSecim } from "@/lib/secimVeri";
 import DetayliGorunum from "@/pages/admin/DetayliGorunum";
 import Kiyaslama from "@/pages/admin/Kiyaslama";
 
@@ -40,10 +40,11 @@ const useDataset = () => {
   const [adaylar, setAdaylar] = useState<Aday[]>([]);
   const [ittifaklar, setIttifaklar] = useState<Ittifak[]>([]);
   const [adayOylari, setAdayOylari] = useState<AdayOy[]>([]);
+  const [ittifakPartileri, setIttifakPartileri] = useState<IttifakPartiLink[]>([]);
   const [profiles, setProfiles] = useState<Record<string, { username: string; full_name: string | null }>>({});
 
   const reload = async () => {
-    const [il, ilc, ok, sa, so, pa, oy, pr, ad, it, ao] = await Promise.all([
+    const [il, ilc, ok, sa, so, pa, oy, pr, ad, it, ao, ip] = await Promise.all([
       supabase.from("iller").select("*").order("plaka"),
       supabase.from("ilceler").select("*"),
       supabase.from("okullar").select("*"),
@@ -55,18 +56,20 @@ const useDataset = () => {
       supabase.from("adaylar").select("*").order("sira"),
       supabase.from("ittifaklar").select("*"),
       supabase.from("aday_oylari").select("*"),
+      supabase.from("ittifak_partileri" as any).select("*"),
     ]);
     setIller((il.data ?? []) as any); setIlceler((ilc.data ?? []) as any); setOkullar((ok.data ?? []) as any);
     setSandiklar((sa.data ?? []) as any); setSonuclar((so.data ?? []) as any);
     setPartiler((pa.data ?? []) as any); setOylar((oy.data ?? []) as any);
     setAdaylar((ad.data ?? []) as any); setIttifaklar((it.data ?? []) as any); setAdayOylari((ao.data ?? []) as any);
+    setIttifakPartileri((ip.data ?? []) as any);
     const map: Record<string, any> = {};
     (pr.data ?? []).forEach((p: any) => { map[p.user_id] = { username: p.username, full_name: p.full_name }; });
     setProfiles(map);
   };
   useEffect(() => { reload(); }, []);
 
-  return { iller, ilceler, okullar, sandiklar, sonuclar, partiler, oylar, adaylar, ittifaklar, adayOylari, profiles, reload };
+  return { iller, ilceler, okullar, sandiklar, sonuclar, partiler, oylar, adaylar, ittifaklar, adayOylari, ittifakPartileri, profiles, reload };
 };
 
 const Ozet = ({ viewMode }: { viewMode: AppMode }) => {
@@ -139,7 +142,9 @@ const Ozet = ({ viewMode }: { viewMode: AppMode }) => {
     scopedOylar.forEach((o) => { sums[o.parti_id] = (sums[o.parti_id] || 0) + (o.oy_sayisi || 0); });
     // Milletvekili modunda ittifaklara grupla → ittifak satırı tek olarak görünsün
     if (isMilletvekili) {
-      const groups = groupByIttifak(ds.partiler as any, ds.ittifaklar, sums);
+      const decoratedPartiler = decoratePartilerWithIttifak(ds.partiler as any, ds.ittifakPartileri, secim);
+      const ittifaklarForType = ittifaklarForSecim(ds.ittifaklar as any[], secim);
+      const groups = groupByIttifak(decoratedPartiler as any, ittifaklarForType as any, sums);
       return groups.map((g) => ({
         id: g.id,
         name: g.kisaltma || g.ad,

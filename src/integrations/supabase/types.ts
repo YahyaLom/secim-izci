@@ -224,6 +224,45 @@ export type Database = {
         }
         Relationships: []
       }
+      ittifak_partileri: {
+        Row: {
+          created_at: string
+          id: string
+          ittifak_id: string
+          parti_id: string
+          secim_turu: Database["public"]["Enums"]["secim_turu"]
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          ittifak_id: string
+          parti_id: string
+          secim_turu: Database["public"]["Enums"]["secim_turu"]
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          ittifak_id?: string
+          parti_id?: string
+          secim_turu?: Database["public"]["Enums"]["secim_turu"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ittifak_partileri_ittifak_id_fkey"
+            columns: ["ittifak_id"]
+            isOneToOne: false
+            referencedRelation: "ittifaklar"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ittifak_partileri_parti_id_fkey"
+            columns: ["parti_id"]
+            isOneToOne: false
+            referencedRelation: "partiler"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ittifaklar: {
         Row: {
           ad: string
@@ -231,6 +270,7 @@ export type Database = {
           id: string
           kisaltma: string | null
           renk: string | null
+          secim_turu: Database["public"]["Enums"]["secim_turu"]
         }
         Insert: {
           ad: string
@@ -238,6 +278,7 @@ export type Database = {
           id?: string
           kisaltma?: string | null
           renk?: string | null
+          secim_turu?: Database["public"]["Enums"]["secim_turu"]
         }
         Update: {
           ad?: string
@@ -245,6 +286,7 @@ export type Database = {
           id?: string
           kisaltma?: string | null
           renk?: string | null
+          secim_turu?: Database["public"]["Enums"]["secim_turu"]
         }
         Relationships: []
       }

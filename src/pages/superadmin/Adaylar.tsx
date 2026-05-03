@@ -12,8 +12,13 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { Pencil, Plus, Trash2, Upload, ImageIcon, User, Users } from "lucide-react";
+import { SECIM_TURLERI, PARTI_OYU_TURLERI, SecimTuru, secimKisa } from "@/lib/secim";
 
-interface Ittifak { id: string; ad: string; kisaltma: string | null; renk: string | null; }
+/** İttifak için seçilebilir türler: parti oyu olan tüm seçim türleri. */
+const ITTIFAK_TURLERI = SECIM_TURLERI.filter((t) => PARTI_OYU_TURLERI.includes(t.value));
+
+interface Ittifak { id: string; ad: string; kisaltma: string | null; renk: string | null; secim_turu: SecimTuru; }
+interface IttifakParti { id: string; ittifak_id: string; parti_id: string; secim_turu: SecimTuru; }
 interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; logo_url: string | null; }
 interface Aday {
   id: string;
@@ -34,18 +39,21 @@ const Adaylar = () => {
   const [ittifaklar, setIttifaklar] = useState<Ittifak[]>([]);
   const [partiler, setPartiler] = useState<Parti[]>([]);
   const [adayPartileri, setAdayPartileri] = useState<AdayParti[]>([]);
+  const [ittifakPartileri, setIttifakPartileri] = useState<IttifakParti[]>([]);
 
   const load = async () => {
-    const [{ data: a }, { data: i }, { data: p }, { data: ap }] = await Promise.all([
+    const [{ data: a }, { data: i }, { data: p }, { data: ap }, { data: ip }] = await Promise.all([
       supabase.from("adaylar").select("*").order("sira"),
       supabase.from("ittifaklar").select("*").order("ad"),
       supabase.from("partiler").select("id,ad,kisaltma,renk,logo_url").order("sira"),
       supabase.from("aday_partileri").select("*"),
+      supabase.from("ittifak_partileri" as any).select("*"),
     ]);
     setAdaylar((a ?? []) as any);
     setIttifaklar((i ?? []) as any);
     setPartiler((p ?? []) as any);
     setAdayPartileri((ap ?? []) as any);
+    setIttifakPartileri((ip ?? []) as any);
   };
   useEffect(() => { load(); }, []);
 
@@ -71,7 +79,7 @@ const Adaylar = () => {
           />
         </TabsContent>
         <TabsContent value="ittifaklar" className="mt-4">
-          <IttifakListesi ittifaklar={ittifaklar} reload={load} />
+          <IttifakListesi ittifaklar={ittifaklar} partiler={partiler} ittifakPartileri={ittifakPartileri} reload={load} />
         </TabsContent>
       </Tabs>
     </div>
@@ -316,23 +324,92 @@ const AdayListesi = ({ adaylar, ittifaklar, partiler, adayPartileri, reload }: {
 };
 
 // =================== İTTİFAK LİSTESİ ===================
-const IttifakListesi = ({ ittifaklar, reload }: { ittifaklar: Ittifak[]; reload: () => void }) => {
+const IttifakListesi = ({ ittifaklar, partiler, ittifakPartileri, reload }: {
+  ittifaklar: Ittifak[];
+  partiler: Parti[];
+  ittifakPartileri: IttifakParti[];
+  reload: () => void;
+}) => {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Ittifak | null>(null);
-  const [form, setForm] = useState({ ad: "", kisaltma: "", renk: "#3b82f6" });
+  const [form, setForm] = useState({
+    ad: "",
+    kisaltma: "",
+    renk: "#3b82f6",
+    secim_turu: "milletvekili" as SecimTuru,
+    parti_ids: new Set<string>(),
+  });
 
-  const openCreate = () => { setEditing(null); setForm({ ad: "", kisaltma: "", renk: "#3b82f6" }); setOpen(true); };
-  const openEdit = (i: Ittifak) => { setEditing(i); setForm({ ad: i.ad, kisaltma: i.kisaltma ?? "", renk: i.renk ?? "#3b82f6" }); setOpen(true); };
+  const linksByIttifak = useMemo(() => {
+    const m: Record<string, IttifakParti[]> = {};
+    ittifakPartileri.forEach((l) => { (m[l.ittifak_id] ||= []).push(l); });
+    return m;
+  }, [ittifakPartileri]);
+
+  const openCreate = () => {
+    setEditing(null);
+    setForm({ ad: "", kisaltma: "", renk: "#3b82f6", secim_turu: "milletvekili", parti_ids: new Set() });
+    setOpen(true);
+  };
+  const openEdit = (i: Ittifak) => {
+    setEditing(i);
+    const memberIds = (linksByIttifak[i.id] ?? []).map((l) => l.parti_id);
+    setForm({
+      ad: i.ad,
+      kisaltma: i.kisaltma ?? "",
+      renk: i.renk ?? "#3b82f6",
+      secim_turu: (i.secim_turu ?? "milletvekili") as SecimTuru,
+      parti_ids: new Set(memberIds),
+    });
+    setOpen(true);
+  };
+
+  const togglePartiId = (id: string) => {
+    setForm((f) => {
+      const s = new Set(f.parti_ids);
+      s.has(id) ? s.delete(id) : s.add(id);
+      return { ...f, parti_ids: s };
+    });
+  };
 
   const save = async () => {
     if (!form.ad.trim()) return toast.error("İttifak adı zorunlu");
-    const payload = { ad: form.ad, kisaltma: form.kisaltma || null, renk: form.renk };
+    const payload = {
+      ad: form.ad,
+      kisaltma: form.kisaltma || null,
+      renk: form.renk,
+      secim_turu: form.secim_turu,
+    };
+    let ittifak_id = editing?.id;
     if (editing) {
-      const { error } = await supabase.from("ittifaklar").update(payload).eq("id", editing.id);
+      const { error } = await supabase.from("ittifaklar").update(payload as any).eq("id", editing.id);
       if (error) return toast.error(error.message);
     } else {
-      const { error } = await supabase.from("ittifaklar").insert(payload);
+      const { data, error } = await supabase.from("ittifaklar").insert(payload as any).select("id").single();
       if (error) return toast.error(error.message);
+      ittifak_id = (data as any).id;
+    }
+    if (ittifak_id) {
+      // Bu ittifakın bu seçim türündeki üyelerini sil + yeniden ekle
+      await supabase
+        .from("ittifak_partileri" as any)
+        .delete()
+        .eq("ittifak_id", ittifak_id)
+        .eq("secim_turu", form.secim_turu);
+      const partiIdsArr = Array.from(form.parti_ids);
+      if (partiIdsArr.length > 0) {
+        // Aynı parti aynı seçim türünde başka bir ittifakta varsa onu da kaldır
+        await supabase
+          .from("ittifak_partileri" as any)
+          .delete()
+          .in("parti_id", partiIdsArr)
+          .eq("secim_turu", form.secim_turu);
+        const inserts = partiIdsArr.map((pid) => ({
+          ittifak_id, parti_id: pid, secim_turu: form.secim_turu,
+        }));
+        const { error } = await supabase.from("ittifak_partileri" as any).insert(inserts as any);
+        if (error) return toast.error(error.message);
+      }
     }
     toast.success(editing ? "Güncellendi" : "Eklendi");
     setOpen(false);
@@ -354,12 +431,41 @@ const IttifakListesi = ({ ittifaklar, reload }: { ittifaklar: Ittifak[]; reload:
           <DialogTrigger asChild>
             <Button onClick={openCreate}><Plus className="w-4 h-4 mr-1" /> İttifak Ekle</Button>
           </DialogTrigger>
-          <DialogContent>
+          <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
             <DialogHeader><DialogTitle>{editing ? "İttifakı Düzenle" : "Yeni İttifak"}</DialogTitle></DialogHeader>
             <div className="space-y-3">
               <div><Label>Ad</Label><Input value={form.ad} onChange={(e) => setForm({ ...form, ad: e.target.value })} placeholder="Örn: Cumhur İttifakı" /></div>
-              <div><Label>Kısaltma</Label><Input value={form.kisaltma} onChange={(e) => setForm({ ...form, kisaltma: e.target.value })} /></div>
-              <div><Label>Renk</Label><Input type="color" value={form.renk} onChange={(e) => setForm({ ...form, renk: e.target.value })} /></div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><Label>Kısaltma</Label><Input value={form.kisaltma} onChange={(e) => setForm({ ...form, kisaltma: e.target.value })} /></div>
+                <div><Label>Renk</Label><Input type="color" value={form.renk} onChange={(e) => setForm({ ...form, renk: e.target.value })} /></div>
+              </div>
+              <div>
+                <Label>Seçim Türü</Label>
+                <select
+                  className="w-full h-10 px-3 rounded-md border bg-background text-sm"
+                  value={form.secim_turu}
+                  onChange={(e) => setForm({ ...form, secim_turu: e.target.value as SecimTuru })}
+                >
+                  {ITTIFAK_TURLERI.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                </select>
+                <p className="text-xs text-muted-foreground mt-1">İttifak yalnızca seçilen seçim türü için geçerlidir. Aynı parti farklı seçim türlerinde farklı ittifaklarda olabilir.</p>
+              </div>
+              <div>
+                <Label>İttifaktaki Partiler</Label>
+                <div className="border rounded-md p-2 max-h-56 overflow-y-auto space-y-1 mt-1">
+                  {partiler.length === 0 ? (
+                    <p className="text-xs text-muted-foreground p-2">Henüz parti yok</p>
+                  ) : partiler.map((p) => (
+                    <label key={p.id} className="flex items-center gap-2 p-1 rounded hover:bg-muted cursor-pointer text-sm">
+                      <Checkbox checked={form.parti_ids.has(p.id)} onCheckedChange={() => togglePartiId(p.id)} />
+                      <div className="w-6 h-6 rounded flex items-center justify-center text-white text-[10px] font-bold overflow-hidden shrink-0" style={{ backgroundColor: p.logo_url ? "transparent" : (p.renk ?? "#3b82f6") }}>
+                        {p.logo_url ? <img src={p.logo_url} alt="" className="w-full h-full object-contain" /> : (p.kisaltma || p.ad).slice(0, 2)}
+                      </div>
+                      <span>{p.ad}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
             </div>
             <DialogFooter><Button onClick={save}>Kaydet</Button></DialogFooter>
           </DialogContent>
@@ -370,23 +476,40 @@ const IttifakListesi = ({ ittifaklar, reload }: { ittifaklar: Ittifak[]; reload:
         <Card><CardContent className="py-10 text-center text-muted-foreground">Henüz ittifak eklenmedi.</CardContent></Card>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
-          {ittifaklar.map((i) => (
-            <Card key={i.id}>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg" style={{ backgroundColor: i.renk ?? "#3b82f6" }} />
-                  <div>
-                    <CardTitle className="text-base">{i.ad}</CardTitle>
-                    <p className="text-xs text-muted-foreground">{i.kisaltma || "—"}</p>
+          {ittifaklar.map((i) => {
+            const members = (linksByIttifak[i.id] ?? []).map((l) => partiler.find((p) => p.id === l.parti_id)).filter(Boolean) as Parti[];
+            return (
+              <Card key={i.id}>
+                <CardHeader className="flex flex-row items-center justify-between pb-2">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-lg shrink-0" style={{ backgroundColor: i.renk ?? "#3b82f6" }} />
+                    <div className="min-w-0">
+                      <CardTitle className="text-base truncate">{i.ad}</CardTitle>
+                      <p className="text-xs text-muted-foreground">{i.kisaltma || "—"} · {secimKisa((i.secim_turu ?? "milletvekili") as SecimTuru)}</p>
+                    </div>
                   </div>
-                </div>
-                <div className="flex gap-1">
-                  <Button size="icon" variant="ghost" onClick={() => openEdit(i)}><Pencil className="w-4 h-4" /></Button>
-                  <Button size="icon" variant="ghost" onClick={() => remove(i)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
-                </div>
-              </CardHeader>
-            </Card>
-          ))}
+                  <div className="flex gap-1 shrink-0">
+                    <Button size="icon" variant="ghost" onClick={() => openEdit(i)}><Pencil className="w-4 h-4" /></Button>
+                    <Button size="icon" variant="ghost" onClick={() => remove(i)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
+                  </div>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  {members.length > 0 ? (
+                    <div className="flex flex-wrap gap-1">
+                      {members.map((p) => (
+                        <Badge key={p.id} variant="secondary" className="text-[10px] gap-1">
+                          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: p.renk ?? "#3b82f6" }} />
+                          {p.kisaltma || p.ad}
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">Henüz parti eklenmemiş</p>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
     </div>

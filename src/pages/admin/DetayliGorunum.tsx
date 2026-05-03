@@ -8,11 +8,11 @@ import { ArrowLeft, MapPin, Vote, Users, CheckCircle2, AlertTriangle, Activity, 
 import { geoMercator, geoIdentity, geoPath } from "d3-geo";
 import { SECIM_TURLERI, SecimTuru, secimKisa, turleriForMode, AppMode } from "@/lib/secim";
 import { useIlAdminIller } from "@/hooks/useIlAdminIller";
-import { groupByIttifak, IttifakGroupRow } from "@/lib/secimVeri";
+import { groupByIttifak, IttifakGroupRow, IttifakPartiLink, decoratePartilerWithIttifak, ittifaklarForSecim } from "@/lib/secimVeri";
 
 interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; ittifak_id?: string | null; }
 interface Aday { id: string; ad: string; foto_url: string | null; ittifak_id: string | null; bagimsiz: boolean; sira: number | null; secim_turu: string; kisaltma?: string | null; renk?: string | null; }
-interface Ittifak { id: string; ad: string; kisaltma: string | null; renk: string | null; }
+interface Ittifak { id: string; ad: string; kisaltma: string | null; renk: string | null; secim_turu?: SecimTuru | null; }
 interface AdayOy { id: string; sandik_id: string; aday_id: string; oy_sayisi: number; secim_turu: SecimTuru; }
 interface Il { id: string; ad: string; }
 interface Ilce { id: string; ad: string; il_id: string; }
@@ -55,6 +55,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
   const [adaylar, setAdaylar] = useState<Aday[]>([]);
   const [ittifaklar, setIttifaklar] = useState<Ittifak[]>([]);
   const [adayOylari, setAdayOylari] = useState<AdayOy[]>([]);
+  const [ittifakPartileri, setIttifakPartileri] = useState<IttifakPartiLink[]>([]);
   const [geo, setGeo] = useState<any>(null);
   const [ilceGeo, setIlceGeo] = useState<any>(null);
   const [ilceGeoLoading, setIlceGeoLoading] = useState(false);
@@ -69,7 +70,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
 
   useEffect(() => {
     (async () => {
-      const [il, ilc, ok, sa, so, pa, oy, ad, it, ao] = await Promise.all([
+      const [il, ilc, ok, sa, so, pa, oy, ad, it, ao, ip] = await Promise.all([
         supabase.from("iller").select("id, ad").order("ad"),
         supabase.from("ilceler").select("id, ad, il_id"),
         supabase.from("okullar").select("id, ad, ilce_id"),
@@ -80,6 +81,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
         supabase.from("adaylar").select("*").order("sira"),
         supabase.from("ittifaklar").select("*"),
         supabase.from("aday_oylari").select("id, sandik_id, aday_id, oy_sayisi, secim_turu"),
+        supabase.from("ittifak_partileri" as any).select("*"),
       ]);
       setIller((il.data ?? []) as any);
       setIlceler((ilc.data ?? []) as any);
@@ -91,6 +93,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       setAdaylar((ad.data ?? []) as any);
       setIttifaklar((it.data ?? []) as any);
       setAdayOylari((ao.data ?? []) as any);
+      setIttifakPartileri((ip.data ?? []) as any);
     })();
     fetch("/maps/tr-cities.json").then((r) => r.json()).then(setGeo).catch(() => setGeo(null));
   }, []);
@@ -117,6 +120,17 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
   }, [sandiklar, okulById, ilceById]);
 
   const partiById = useMemo(() => Object.fromEntries(partiler.map((p) => [p.id, p])), [partiler]);
+  // Mevcut seçim türü için parti → ittifak eşlemesi (junction'dan)
+  const partilerForSecim = useMemo(
+    () => decoratePartilerWithIttifak(partiler, ittifakPartileri, secim),
+    [partiler, ittifakPartileri, secim],
+  );
+  const ittifaklarOfSecim = useMemo(() => ittifaklarForSecim(ittifaklar, secim), [ittifaklar, secim]);
+  const partiIttifakById = useMemo(() => {
+    const m: Record<string, string | null> = {};
+    partilerForSecim.forEach((p) => { m[p.id] = p.ittifak_id ?? null; });
+    return m;
+  }, [partilerForSecim]);
   // Genel modda adayları "parti" gibi muamele etmek için unify et (renk = ittifak rengi, kisaltma vs)
   const isGenel = secim === "cumhurbaskanligi";
   const isMilletvekili = secim === "milletvekili";
@@ -139,11 +153,11 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
   const milletvekiliPseudoPartiler = useMemo<Parti[]>(() => {
     const out: Parti[] = [];
     const seenIttifak = new Set<string>();
-    partiler.forEach((p) => {
+    partilerForSecim.forEach((p) => {
       if (p.ittifak_id) {
         if (seenIttifak.has(p.ittifak_id)) return;
         seenIttifak.add(p.ittifak_id);
-        const it = ittifaklar.find((x) => x.id === p.ittifak_id);
+        const it = ittifaklarOfSecim.find((x) => x.id === p.ittifak_id);
         if (!it) return;
         out.push({
           id: `ittifak:${it.id}`,
@@ -163,7 +177,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       }
     });
     return out;
-  }, [partiler, ittifaklar]);
+  }, [partilerForSecim, ittifaklarOfSecim]);
   const milletvekiliPseudoById = useMemo(
     () => Object.fromEntries(milletvekiliPseudoPartiler.map((p) => [p.id, p])),
     [milletvekiliPseudoPartiler],
@@ -194,7 +208,8 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
         // parti_id → ittifak veya parti pseudo-id
         const p = partiById[o.parti_id];
         if (!p) return;
-        key = p.ittifak_id ? `ittifak:${p.ittifak_id}` : `parti:${p.id}`;
+        const itId = partiIttifakById[p.id];
+        key = itId ? `ittifak:${itId}` : `parti:${p.id}`;
       }
       sums[key] = (sums[key] || 0) + (o.oy_sayisi || 0);
       toplamGecerli += o.oy_sayisi || 0;
@@ -429,8 +444,8 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       if (!ids.has(o.sandik_id)) return;
       sumsByParti[o.parti_id] = (sumsByParti[o.parti_id] || 0) + (o.oy_sayisi || 0);
     });
-    return groupByIttifak(partiler as any, ittifaklar, sumsByParti);
-  }, [isMilletvekili, seciliIlceId, seciliIlId, okullar, sandiklar, ilSandikIds, allIds, oylarBySecim, partiler, ittifaklar]);
+    return groupByIttifak(partilerForSecim as any, ittifaklarOfSecim, sumsByParti);
+  }, [isMilletvekili, seciliIlceId, seciliIlId, okullar, sandiklar, ilSandikIds, allIds, oylarBySecim, partilerForSecim, ittifaklarOfSecim]);
 
   return (
     <div className="space-y-4">
