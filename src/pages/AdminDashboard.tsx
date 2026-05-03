@@ -143,8 +143,8 @@ const Ozet = ({ viewMode }: { viewMode: AppMode }) => {
     // Milletvekili modunda ittifaklara grupla → ittifak satırı tek olarak görünsün
     if (isMilletvekili) {
       const decoratedPartiler = decoratePartilerWithIttifak(ds.partiler as any, ds.ittifakPartileri, secim);
-      const ittifaklarForType = ittifaklarForSecim(ds.ittifaklar as any, secim);
-      const groups = groupByIttifak(decoratedPartiler as any, ittifaklarForType, sums);
+      const ittifaklarForType = ittifaklarForSecim(ds.ittifaklar as any[], secim);
+      const groups = groupByIttifak(decoratedPartiler as any, ittifaklarForType as any, sums);
       return groups.map((g) => ({
         id: g.id,
         name: g.kisaltma || g.ad,
