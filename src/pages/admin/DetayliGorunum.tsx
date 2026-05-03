@@ -756,6 +756,40 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
           </CardHeader>
           <CardContent className="space-y-2 max-h-[520px] overflow-y-auto">
             {(() => {
+              // Milletvekili modunda: ittifak grupları (alt parti detayı ile)
+              if (isMilletvekili && milletvekiliGroups) {
+                if (milletvekiliGroups.length === 0) {
+                  return <p className="text-sm text-muted-foreground py-8 text-center">Henüz oy verisi yok.</p>;
+                }
+                return milletvekiliGroups.map((g, idx) => (
+                  <div key={g.id} className="space-y-1">
+                    <div className="flex items-center gap-2 text-sm">
+                      <span className="w-5 text-xs font-semibold text-muted-foreground">{idx + 1}</span>
+                      <span className="w-3 h-3 rounded shrink-0" style={{ backgroundColor: g.renk }} />
+                      <span className="font-medium flex-1 truncate">
+                        {g.kind === "ittifak" ? `${g.ad} İttifakı` : (g.kisaltma || g.ad)}
+                      </span>
+                      <span className="tabular-nums text-xs">{g.oy.toLocaleString("tr")}</span>
+                      <Badge variant="secondary" className="tabular-nums text-xs">%{g.oran.toFixed(1)}</Badge>
+                    </div>
+                    <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
+                      <div className="h-full rounded-full transition-all" style={{ width: `${g.oran}%`, backgroundColor: g.renk }} />
+                    </div>
+                    {g.kind === "ittifak" && g.alt.length > 0 && (
+                      <div className="ml-7 pl-2 border-l space-y-0.5 mt-1">
+                        {g.alt.map((s) => (
+                          <div key={s.id} className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                            <span className="w-2 h-2 rounded shrink-0" style={{ backgroundColor: s.renk }} />
+                            <span className="flex-1 truncate">{s.kisaltma || s.ad}</span>
+                            <span className="tabular-nums">{s.oy.toLocaleString("tr")}</span>
+                            <span className="tabular-nums">%{s.oran.toFixed(1)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ));
+              }
               const activeRanking = seciliIlceAgg ? seciliIlceAgg.ranking
                 : seciliIl ? seciliIlAgg?.ranking
                 : genel.ranking;
