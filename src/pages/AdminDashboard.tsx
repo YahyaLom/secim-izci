@@ -13,10 +13,12 @@ import { Users, Vote as VoteIcon, AlertTriangle, CheckCircle2, ArrowLeft } from 
 import { SECIM_TURLERI, SecimTuru, secimKisa, turleriForMode, modeLabel, AppMode } from "@/lib/secim";
 import { useAppMode } from "@/hooks/useAppMode";
 import { useIlAdminIller } from "@/hooks/useIlAdminIller";
+import { groupByIttifak } from "@/lib/secimVeri";
 import DetayliGorunum from "@/pages/admin/DetayliGorunum";
 import Kiyaslama from "@/pages/admin/Kiyaslama";
 
 interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; logo_url?: string | null; }
+interface PartiWithIttifak extends Parti { ittifak_id?: string | null; }
 interface Aday { id: string; ad: string; foto_url: string | null; ittifak_id: string | null; bagimsiz: boolean; sira: number | null; secim_turu: string; }
 interface Ittifak { id: string; ad: string; kisaltma: string | null; renk: string | null; }
 interface AdayOy { id: string; sandik_id: string; aday_id: string; oy_sayisi: number; secim_turu: SecimTuru; }
@@ -47,7 +49,7 @@ const useDataset = () => {
       supabase.from("okullar").select("*"),
       supabase.from("sandiklar").select("*"),
       supabase.from("sandik_sonuclari").select("*"),
-      supabase.from("partiler").select("*").order("sira"),
+      supabase.from("partiler").select("id, ad, kisaltma, renk, sira, logo_url, ittifak_id").order("sira"),
       supabase.from("parti_oylari").select("*"),
       supabase.from("profiles").select("user_id, username, full_name"),
       supabase.from("adaylar").select("*").order("sira"),
