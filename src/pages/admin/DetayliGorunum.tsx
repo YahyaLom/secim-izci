@@ -406,11 +406,31 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       .map(([pid, v]) => ({ parti: effectivePartiById[pid], oy: v, oran: agg.toplamGecerli > 0 ? (v / agg.toplamGecerli) * 100 : 0 }))
       .filter((r) => r.parti)
       .sort((a, b) => b.oy - a.oy);
-    return { ...agg, ranking, toplamSandik: ids.size, tSecmen };
+    return { ...agg, ranking, toplamSandik: ids.size, tSecmen, sandikIds: ids };
   }, [seciliIlceId, okullar, sandiklar, oylarBySecim, effectivePartiById]);
 
   const hoverIl = hoverIlId ? ilSonucMap[hoverIlId] : null;
   const hoverIlAd = hoverIlId ? iller.find((i) => i.id === hoverIlId)?.ad : null;
+
+  // Milletvekili modunda: aktif sandık seti için ittifak grupları (alt parti detayı dahil)
+  const milletvekiliGroups = useMemo<IttifakGroupRow[] | null>(() => {
+    if (!isMilletvekili) return null;
+    let ids: Set<string>;
+    if (seciliIlceId) {
+      const okulIds = okullar.filter((o) => o.ilce_id === seciliIlceId).map((o) => o.id);
+      ids = new Set(sandiklar.filter((s) => okulIds.includes(s.okul_id)).map((s) => s.id));
+    } else if (seciliIlId) {
+      ids = ilSandikIds[seciliIlId] ?? new Set();
+    } else {
+      ids = allIds;
+    }
+    const sumsByParti: Record<string, number> = {};
+    oylarBySecim.forEach((o) => {
+      if (!ids.has(o.sandik_id)) return;
+      sumsByParti[o.parti_id] = (sumsByParti[o.parti_id] || 0) + (o.oy_sayisi || 0);
+    });
+    return groupByIttifak(partiler as any, ittifaklar, sumsByParti);
+  }, [isMilletvekili, seciliIlceId, seciliIlId, okullar, sandiklar, ilSandikIds, allIds, oylarBySecim, partiler, ittifaklar]);
 
   return (
     <div className="space-y-4">
