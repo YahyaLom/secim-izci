@@ -203,6 +203,7 @@ export type Database = {
       iller: {
         Row: {
           ad: string
+          buyuksehir: boolean
           created_at: string
           id: string
           milletvekili_sayisi: number
@@ -210,6 +211,7 @@ export type Database = {
         }
         Insert: {
           ad: string
+          buyuksehir?: boolean
           created_at?: string
           id?: string
           milletvekili_sayisi?: number
@@ -217,6 +219,7 @@ export type Database = {
         }
         Update: {
           ad?: string
+          buyuksehir?: boolean
           created_at?: string
           id?: string
           milletvekili_sayisi?: number
@@ -297,6 +300,7 @@ export type Database = {
           il_id: string | null
           ilce_id: string | null
           kontenjan_override: number | null
+          secim_turu: Database["public"]["Enums"]["secim_turu"]
           toplam_uye: number
           updated_at: string
         }
@@ -306,6 +310,7 @@ export type Database = {
           il_id?: string | null
           ilce_id?: string | null
           kontenjan_override?: number | null
+          secim_turu?: Database["public"]["Enums"]["secim_turu"]
           toplam_uye?: number
           updated_at?: string
         }
@@ -315,6 +320,7 @@ export type Database = {
           il_id?: string | null
           ilce_id?: string | null
           kontenjan_override?: number | null
+          secim_turu?: Database["public"]["Enums"]["secim_turu"]
           toplam_uye?: number
           updated_at?: string
         }
@@ -706,6 +712,7 @@ export type Database = {
         | "meclis"
         | "cumhurbaskanligi"
         | "milletvekili"
+        | "il_meclis"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -847,6 +854,7 @@ export const Constants = {
         "meclis",
         "cumhurbaskanligi",
         "milletvekili",
+        "il_meclis",
       ],
     },
   },

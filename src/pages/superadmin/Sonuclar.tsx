@@ -226,7 +226,8 @@ const SandikDuzenle = () => {
   type FormState = { sonucId: string | null; kullanilan_oy: number; gecersiz_oy: number; oylar: Record<string, number> };
   const empty = (): FormState => ({ sonucId: null, kullanilan_oy: 0, gecersiz_oy: 0, oylar: {} });
   const [forms, setForms] = useState<Partial<Record<SecimTuru, FormState>>>({
-    il_belediye: empty(), ilce_belediye: empty(), meclis: empty(), cumhurbaskanligi: empty(), milletvekili: empty(),
+    il_belediye: empty(), ilce_belediye: empty(), meclis: empty(), il_meclis: empty(),
+    cumhurbaskanligi: empty(), milletvekili: empty(),
   });
   const [busy, setBusy] = useState(false);
 
@@ -252,7 +253,8 @@ const SandikDuzenle = () => {
       setPartiler((pa ?? []) as any);
       setKapsam((kp ?? []) as any);
       const next: Partial<Record<SecimTuru, FormState>> = {
-        il_belediye: empty(), ilce_belediye: empty(), meclis: empty(), cumhurbaskanligi: empty(), milletvekili: empty(),
+        il_belediye: empty(), ilce_belediye: empty(), meclis: empty(), il_meclis: empty(),
+        cumhurbaskanligi: empty(), milletvekili: empty(),
       };
       for (const t of SECIM_TURLERI) {
         const oy: Record<string, number> = {};
