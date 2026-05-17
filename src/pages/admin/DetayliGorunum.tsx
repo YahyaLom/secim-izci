@@ -441,6 +441,29 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
   const hoverIl = hoverIlId ? ilSonucMap[hoverIlId] : null;
   const hoverIlAd = hoverIlId ? iller.find((i) => i.id === hoverIlId)?.ad : null;
 
+  // Belediye aday lookup: secim_turu + scope (il_id veya ilce_id) + parti_id
+  const belediyeAdayMap = useMemo(() => {
+    const m: Record<string, BelediyeAday> = {};
+    belediyeAdaylari.forEach((a) => {
+      const scope = a.il_id ?? a.ilce_id;
+      if (!scope) return;
+      m[`${a.secim_turu}:${scope}:${a.parti_id}`] = a;
+    });
+    return m;
+  }, [belediyeAdaylari]);
+
+  const getBelediyeAday = (parti_id: string, scopeId: string | null | undefined): BelediyeAday | null => {
+    if (!scopeId) return null;
+    if (secim !== "il_belediye" && secim !== "ilce_belediye") return null;
+    return belediyeAdayMap[`${secim}:${scopeId}:${parti_id}`] ?? null;
+  };
+
+  // Aktif kapsam (yan panel için): ilçe seçiliyse ilçe, değilse il
+  const activeScopeId =
+    secim === "ilce_belediye" ? seciliIlceId :
+    secim === "il_belediye" ? seciliIlId :
+    null;
+
   // Milletvekili modunda: aktif sandık seti için ittifak grupları (alt parti detayı dahil)
   const milletvekiliGroups = useMemo<IttifakGroupRow[] | null>(() => {
     if (!isMilletvekili) return null;
