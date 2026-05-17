@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ArrowLeft, MapPin, Vote, Users, CheckCircle2, AlertTriangle, Activity, Trophy } from "lucide-react";
 import { geoMercator, geoIdentity, geoPath } from "d3-geo";
 import { SECIM_TURLERI, SecimTuru, secimKisa, turleriForMode, AppMode } from "@/lib/secim";
@@ -21,6 +22,15 @@ interface Okul { id: string; ad: string; ilce_id: string; }
 interface Sandik { id: string; okul_id: string; sandik_no: string; toplam_secmen: number; }
 interface Sonuc { id: string; sandik_id: string; kullanilan_oy: number; gecersiz_oy: number; secim_turu: SecimTuru; }
 interface Oy { id: string; sandik_id: string; parti_id: string; oy_sayisi: number; secim_turu: SecimTuru; }
+interface BelediyeAday {
+  id: string;
+  parti_id: string;
+  secim_turu: "il_belediye" | "ilce_belediye";
+  il_id: string | null;
+  ilce_id: string | null;
+  ad: string;
+  foto_url: string | null;
+}
 
 // Türkçe karakter normalize: harita "name" alanı vs DB il adlarını eşlemek için
 const normalize = (s: string) =>
@@ -57,6 +67,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
   const [ittifaklar, setIttifaklar] = useState<Ittifak[]>([]);
   const [adayOylari, setAdayOylari] = useState<AdayOy[]>([]);
   const [ittifakPartileri, setIttifakPartileri] = useState<IttifakPartiLink[]>([]);
+  const [belediyeAdaylari, setBelediyeAdaylari] = useState<BelediyeAday[]>([]);
   const [geo, setGeo] = useState<any>(null);
   const [ilceGeo, setIlceGeo] = useState<any>(null);
   const [ilceGeoLoading, setIlceGeoLoading] = useState(false);
@@ -71,7 +82,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
 
   useEffect(() => {
     (async () => {
-      const [il, ilc, ok, sa, so, pa, oy, ad, it, ao, ip] = await Promise.all([
+      const [il, ilc, ok, sa, so, pa, oy, ad, it, ao, ip, ba] = await Promise.all([
         supabase.from("iller").select("id, ad, milletvekili_sayisi").order("ad"),
         supabase.from("ilceler").select("id, ad, il_id"),
         supabase.from("okullar").select("id, ad, ilce_id"),
@@ -83,6 +94,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
         supabase.from("ittifaklar").select("*"),
         supabase.from("aday_oylari").select("id, sandik_id, aday_id, oy_sayisi, secim_turu"),
         supabase.from("ittifak_partileri" as any).select("*"),
+        supabase.from("belediye_adaylari" as any).select("*"),
       ]);
       setIller((il.data ?? []) as any);
       setIlceler((ilc.data ?? []) as any);
@@ -95,6 +107,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       setIttifaklar((it.data ?? []) as any);
       setAdayOylari((ao.data ?? []) as any);
       setIttifakPartileri((ip.data ?? []) as any);
+      setBelediyeAdaylari((ba.data ?? []) as any);
     })();
     fetch("/maps/tr-cities.json").then((r) => r.json()).then(setGeo).catch(() => setGeo(null));
   }, []);
@@ -427,6 +440,29 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
 
   const hoverIl = hoverIlId ? ilSonucMap[hoverIlId] : null;
   const hoverIlAd = hoverIlId ? iller.find((i) => i.id === hoverIlId)?.ad : null;
+
+  // Belediye aday lookup: secim_turu + scope (il_id veya ilce_id) + parti_id
+  const belediyeAdayMap = useMemo(() => {
+    const m: Record<string, BelediyeAday> = {};
+    belediyeAdaylari.forEach((a) => {
+      const scope = a.il_id ?? a.ilce_id;
+      if (!scope) return;
+      m[`${a.secim_turu}:${scope}:${a.parti_id}`] = a;
+    });
+    return m;
+  }, [belediyeAdaylari]);
+
+  const getBelediyeAday = (parti_id: string, scopeId: string | null | undefined): BelediyeAday | null => {
+    if (!scopeId) return null;
+    if (secim !== "il_belediye" && secim !== "ilce_belediye") return null;
+    return belediyeAdayMap[`${secim}:${scopeId}:${parti_id}`] ?? null;
+  };
+
+  // Aktif kapsam (yan panel için): ilçe seçiliyse ilçe, değilse il
+  const activeScopeId =
+    secim === "ilce_belediye" ? seciliIlceId :
+    secim === "il_belediye" ? seciliIlId :
+    null;
 
   // Milletvekili modunda: aktif sandık seti için ittifak grupları (alt parti detayı dahil)
   const milletvekiliGroups = useMemo<IttifakGroupRow[] | null>(() => {
@@ -869,18 +905,50 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
                 : genel.ranking;
               return activeRanking?.length ? (
                 activeRanking.map((r, idx) => (
-                <div key={r.parti.id} className="space-y-1">
-                  <div className="flex items-center gap-2 text-sm">
-                    <span className="w-5 text-xs font-semibold text-muted-foreground">{idx + 1}</span>
-                    <span className="w-3 h-3 rounded shrink-0" style={{ backgroundColor: r.parti.renk || "#888" }} />
-                    <span className="font-medium flex-1 truncate">{r.parti.kisaltma || r.parti.ad}</span>
-                    <span className="tabular-nums text-xs">{r.oy.toLocaleString("tr")}</span>
-                    <Badge variant="secondary" className="tabular-nums text-xs">%{r.oran.toFixed(1)}</Badge>
-                  </div>
-                  <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
-                    <div className="h-full rounded-full transition-all" style={{ width: `${r.oran}%`, backgroundColor: r.parti.renk || "#888" }} />
-                  </div>
-                </div>
+                  (() => {
+                    const aday = getBelediyeAday(r.parti.id, activeScopeId);
+                    const partiFull = partiById[r.parti.id];
+                    const partiLogo = (partiFull as any)?.logo_url as string | undefined;
+                    return (
+                      <div key={r.parti.id} className="space-y-1">
+                        <div className="flex items-center gap-2 text-sm">
+                          <span className="w-5 text-xs font-semibold text-muted-foreground">{idx + 1}</span>
+                          {aday ? (
+                            <div className="relative shrink-0">
+                              <Avatar className="w-8 h-8 border-2" style={{ borderColor: r.parti.renk || "#888" }}>
+                                {aday.foto_url ? <AvatarImage src={aday.foto_url} alt={aday.ad} /> : null}
+                                <AvatarFallback className="text-[10px]">{aday.ad.split(" ").map((s) => s[0]).slice(0, 2).join("")}</AvatarFallback>
+                              </Avatar>
+                              <div
+                                className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full border border-background overflow-hidden flex items-center justify-center text-white text-[7px] font-bold"
+                                style={{ backgroundColor: partiLogo ? "white" : (r.parti.renk || "#888") }}
+                                title={r.parti.ad}
+                              >
+                                {partiLogo ? <img src={partiLogo} alt="" className="w-full h-full object-contain" /> : (r.parti.kisaltma || r.parti.ad).slice(0, 2)}
+                              </div>
+                            </div>
+                          ) : (
+                            <span className="w-3 h-3 rounded shrink-0" style={{ backgroundColor: r.parti.renk || "#888" }} />
+                          )}
+                          <div className="flex-1 min-w-0">
+                            {aday ? (
+                              <>
+                                <p className="font-medium truncate leading-tight">{aday.ad}</p>
+                                <p className="text-[10px] text-muted-foreground truncate">{r.parti.kisaltma || r.parti.ad}</p>
+                              </>
+                            ) : (
+                              <span className="font-medium truncate block">{r.parti.kisaltma || r.parti.ad}</span>
+                            )}
+                          </div>
+                          <span className="tabular-nums text-xs">{r.oy.toLocaleString("tr")}</span>
+                          <Badge variant="secondary" className="tabular-nums text-xs">%{r.oran.toFixed(1)}</Badge>
+                        </div>
+                        <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
+                          <div className="h-full rounded-full transition-all" style={{ width: `${r.oran}%`, backgroundColor: r.parti.renk || "#888" }} />
+                        </div>
+                      </div>
+                    );
+                  })()
                 ))
               ) : (
                 <p className="text-sm text-muted-foreground py-8 text-center">Henüz oy verisi yok.</p>

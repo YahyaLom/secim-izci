@@ -150,6 +150,42 @@ export type Database = {
         }
         Relationships: []
       }
+      belediye_adaylari: {
+        Row: {
+          ad: string
+          created_at: string
+          foto_url: string | null
+          id: string
+          il_id: string | null
+          ilce_id: string | null
+          parti_id: string
+          secim_turu: Database["public"]["Enums"]["secim_turu"]
+          updated_at: string
+        }
+        Insert: {
+          ad: string
+          created_at?: string
+          foto_url?: string | null
+          id?: string
+          il_id?: string | null
+          ilce_id?: string | null
+          parti_id: string
+          secim_turu: Database["public"]["Enums"]["secim_turu"]
+          updated_at?: string
+        }
+        Update: {
+          ad?: string
+          created_at?: string
+          foto_url?: string | null
+          id?: string
+          il_id?: string | null
+          ilce_id?: string | null
+          parti_id?: string
+          secim_turu?: Database["public"]["Enums"]["secim_turu"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
       il_admin_iller: {
         Row: {
           created_at: string

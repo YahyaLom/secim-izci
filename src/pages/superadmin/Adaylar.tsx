@@ -11,8 +11,9 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
-import { Pencil, Plus, Trash2, Upload, ImageIcon, User, Users } from "lucide-react";
+import { Pencil, Plus, Trash2, Upload, ImageIcon, User, Users, Building2 } from "lucide-react";
 import { SECIM_TURLERI, PARTI_OYU_TURLERI, SecimTuru, secimKisa } from "@/lib/secim";
+import BelediyeAdayListesi from "@/components/BelediyeAdayListesi";
 
 /** İttifak için seçilebilir türler: parti oyu olan tüm seçim türleri. */
 const ITTIFAK_TURLERI = SECIM_TURLERI.filter((t) => PARTI_OYU_TURLERI.includes(t.value));
@@ -34,7 +35,7 @@ interface AdayParti { id: string; aday_id: string; parti_id: string; }
 const MAX_FOTO_BYTES = 1024 * 1024; // 1 MB
 
 const Adaylar = () => {
-  const [tab, setTab] = useState<"adaylar" | "ittifaklar">("adaylar");
+  const [tab, setTab] = useState<"adaylar" | "ittifaklar" | "belediye">("adaylar");
   const [adaylar, setAdaylar] = useState<Aday[]>([]);
   const [ittifaklar, setIttifaklar] = useState<Ittifak[]>([]);
   const [partiler, setPartiler] = useState<Parti[]>([]);
@@ -68,6 +69,7 @@ const Adaylar = () => {
         <TabsList>
           <TabsTrigger value="adaylar"><User className="w-4 h-4 mr-1" /> Adaylar</TabsTrigger>
           <TabsTrigger value="ittifaklar"><Users className="w-4 h-4 mr-1" /> İttifaklar</TabsTrigger>
+          <TabsTrigger value="belediye"><Building2 className="w-4 h-4 mr-1" /> Belediye Adayları</TabsTrigger>
         </TabsList>
         <TabsContent value="adaylar" className="mt-4">
           <AdayListesi
@@ -80,6 +82,9 @@ const Adaylar = () => {
         </TabsContent>
         <TabsContent value="ittifaklar" className="mt-4">
           <IttifakListesi ittifaklar={ittifaklar} partiler={partiler} ittifakPartileri={ittifakPartileri} reload={load} />
+        </TabsContent>
+        <TabsContent value="belediye" className="mt-4">
+          <BelediyeAdayListesi />
         </TabsContent>
       </Tabs>
     </div>
