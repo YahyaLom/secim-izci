@@ -1,23 +1,23 @@
 import type { Database } from "@/integrations/supabase/types";
 
-export type SecimTuru = "il_belediye" | "ilce_belediye" | "meclis" | "cumhurbaskanligi" | "milletvekili";
-    /* "meclis" = ilçe belediye meclis üyesi; "il_meclis" = il genel meclis üyesi (sadece büyükşehir olmayan illerde) */
+/* "meclis" = ilçe belediye meclis üyesi; "il_meclis" = il genel meclis üyesi (sadece büyükşehir olmayan illerde) */
+export type SecimTuru = "il_belediye" | "ilce_belediye" | "meclis" | "il_meclis" | "cumhurbaskanligi" | "milletvekili";
 export type AppMode = "yerel" | "genel";
 
 export const SECIM_TURLERI: { value: SecimTuru; label: string; kisa: string }[] = [
   { value: "il_belediye", label: "İl Belediye Başkanlığı", kisa: "İl Belediye" },
   { value: "ilce_belediye", label: "İlçe Belediye Başkanlığı", kisa: "İlçe Belediye" },
   { value: "meclis", label: "İlçe Belediye Meclis Üyeliği", kisa: "İlçe Meclis" },
-  { value: "il_meclis" as SecimTuru, label: "İl Genel Meclis Üyeliği", kisa: "İl Meclis" },
+  { value: "il_meclis", label: "İl Genel Meclis Üyeliği", kisa: "İl Meclis" },
   { value: "cumhurbaskanligi", label: "Cumhurbaşkanlığı", kisa: "Cumhurbaşkanlığı" },
   { value: "milletvekili", label: "Milletvekili", kisa: "Milletvekili" },
 ];
 
-export const YEREL_TURLERI: SecimTuru[] = ["il_belediye", "ilce_belediye", "meclis", "il_meclis" as SecimTuru];
+export const YEREL_TURLERI: SecimTuru[] = ["il_belediye", "ilce_belediye", "meclis", "il_meclis"];
 export const GENEL_TURLERI: SecimTuru[] = ["cumhurbaskanligi", "milletvekili"];
 
 /** Parti oyu girilen seçim türleri (cumhurbaşkanlığı aday oyudur, dışarıda kalır). */
-export const PARTI_OYU_TURLERI: SecimTuru[] = ["il_belediye", "ilce_belediye", "meclis", "il_meclis" as SecimTuru, "milletvekili"];
+export const PARTI_OYU_TURLERI: SecimTuru[] = ["il_belediye", "ilce_belediye", "meclis", "il_meclis", "milletvekili"];
 
 export const turleriForMode = (mode: AppMode): SecimTuru[] =>
   mode === "genel" ? GENEL_TURLERI : YEREL_TURLERI;
@@ -29,7 +29,7 @@ export const turleriForMode = (mode: AppMode): SecimTuru[] =>
 export const turleriForIl = (mode: AppMode, buyuksehir: boolean | null | undefined): SecimTuru[] => {
   const base = turleriForMode(mode);
   if (mode !== "yerel") return base;
-  return buyuksehir ? base.filter((t) => t !== ("il_meclis" as SecimTuru)) : base;
+  return buyuksehir ? base.filter((t) => t !== "il_meclis") : base;
 };
 
 export const modeLabel = (m: AppMode) => (m === "genel" ? "Genel Seçim" : "Yerel Seçim");
