@@ -547,6 +547,44 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
     return { rows, toplamSandalye, kapsamLabel: "Türkiye Geneli" };
   }, [isMilletvekili, seciliIlId, iller, ilSandikIds, oylarBySecim, partilerForSecim, ittifaklarOfSecim]);
 
+  // ===== Meclis (ilçe / il genel) koltuk dağılımı =====
+  // secim === "meclis" + ilçe seçili → o ilçe için
+  // secim === "il_meclis" + il seçili → o il için (büyükşehir olmayan)
+  const isMeclisTuru = secim === "meclis" || secim === "il_meclis";
+  const meclisDagilim = useMemo(() => {
+    if (!isMeclisTuru) return null;
+    let scopeIds: Set<string> | null = null;
+    let kapKey = "";
+    let kapsamLabel = "";
+    if (secim === "meclis" && seciliIlceId) {
+      const okulIds = okullar.filter((o) => o.ilce_id === seciliIlceId).map((o) => o.id);
+      scopeIds = new Set(sandiklar.filter((s) => okulIds.includes(s.okul_id)).map((s) => s.id));
+      kapKey = `meclis::${seciliIlceId}`;
+      kapsamLabel = `${ilceById[seciliIlceId]?.ad ?? ""} İlçe Meclisi`;
+    } else if (secim === "il_meclis" && seciliIlId) {
+      scopeIds = ilSandikIds[seciliIlId] ?? new Set();
+      kapKey = `il_meclis:${seciliIlId}:`;
+      const il = iller.find((x) => x.id === seciliIlId);
+      kapsamLabel = `${il?.ad ?? ""} İl Genel Meclisi`;
+    }
+    if (!scopeIds) return null;
+    const kap = meclisKap.find((k) => {
+      const key = `${k.secim_turu}:${k.il_id ?? ""}:${k.ilce_id ?? ""}`;
+      return key === kapKey;
+    });
+    const toplamUye = kap?.toplam_uye ?? 0;
+    const kontenjan = secim === "il_meclis" ? 0 : (kap?.kontenjan ?? 0);
+    // Parti oyları topla
+    const sums: Record<string, number> = {};
+    oylarBySecim.forEach((o) => {
+      if (!scopeIds!.has(o.sandik_id)) return;
+      sums[o.parti_id] = (sums[o.parti_id] || 0) + (o.oy_sayisi || 0);
+    });
+    const oylar = Object.entries(sums).map(([parti_id, oy]) => ({ parti_id, oy }));
+    const res = hesaplaMeclisDagilimi(oylar, toplamUye, kontenjan);
+    return { ...res, toplamUye, kontenjan, kapsamLabel, manuel: !!kap?.manuel };
+  }, [isMeclisTuru, secim, seciliIlceId, seciliIlId, okullar, sandiklar, ilSandikIds, meclisKap, oylarBySecim, ilceById, iller]);
+
   return (
     <div className="space-y-4">
       {/* Header & seçim türü */}
