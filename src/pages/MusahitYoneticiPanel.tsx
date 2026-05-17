@@ -13,17 +13,18 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { NumberInput } from "@/components/NumberInput";
 import { toast } from "sonner";
 import { ArrowLeft, CheckCircle2, School, Search, Save, Building2 } from "lucide-react";
-import { SECIM_TURLERI, SecimTuru, secimLabel, secimKisa, KapsamRow, turleriForMode, modeLabel } from "@/lib/secim";
+import { SECIM_TURLERI, SecimTuru, secimLabel, secimKisa, KapsamRow, turleriForMode, turleriForIl, modeLabel } from "@/lib/secim";
 import { useAppMode } from "@/hooks/useAppMode";
 import {
   Parti, Aday, Ittifak, AdayPartiLink, VotableItem,
   votablesForSandik, fetchOylarMap, upsertOy, loadAdayDataset,
 } from "@/lib/secimVeri";
 
-interface OkulBilgi { id: string; ad: string; ilce_id: string; ilce_ad: string; il_id: string; il_ad: string; }
+interface OkulBilgi { id: string; ad: string; ilce_id: string; ilce_ad: string; il_id: string; il_ad: string; buyuksehir: boolean; }
 interface SandikRow {
   id: string; sandik_no: string; toplam_secmen: number; toplam_secmen_locked: boolean;
   okul_id: string; okul_ad: string; ilce_ad: string; il_ad: string; il_id: string; ilce_id: string;
+  buyuksehir: boolean;
 }
 interface Sonuc { id: string; sandik_id: string; secim_turu: SecimTuru; kullanilan_oy: number; gecersiz_oy: number; giren_user_id: string | null; }
 
@@ -135,10 +136,17 @@ const SandikDuzenle = ({ sandiklar, partiler, kapsam, adaylar, ittifaklar, adayP
   const { id } = useParams();
   const navigate = useNavigate();
   const sandik = sandiklar.find((s) => s.id === id) ?? null;
-  const [step, setStep] = useState<SecimTuru>(aktifTurler[0]?.value ?? "il_belediye");
+  const effectiveTurler = useMemo(
+    () => sandik
+      ? turleriForIl((aktifTurler[0]?.value === "cumhurbaskanligi" || aktifTurler[0]?.value === "milletvekili") ? "genel" : "yerel", sandik.buyuksehir)
+          .map((v) => SECIM_TURLERI.find((x) => x.value === v)!)
+      : aktifTurler,
+    [aktifTurler, sandik?.buyuksehir],
+  );
+  const [step, setStep] = useState<SecimTuru>(effectiveTurler[0]?.value ?? "il_belediye");
   useEffect(() => {
-    if (!aktifTurler.find((t) => t.value === step)) setStep(aktifTurler[0]?.value ?? "il_belediye");
-  }, [aktifTurler, step]);
+    if (!effectiveTurler.find((t) => t.value === step)) setStep(effectiveTurler[0]?.value ?? "il_belediye");
+  }, [effectiveTurler, step]);
   type FormState = { sonucId: string | null; kullanilan_oy: number; gecersiz_oy: number; oylar: Record<string, number> };
   const empty = (): FormState => ({ sonucId: null, kullanilan_oy: 0, gecersiz_oy: 0, oylar: {} });
   const [forms, setForms] = useState<Partial<Record<SecimTuru, FormState>>>({});
@@ -152,7 +160,7 @@ const SandikDuzenle = ({ sandiklar, partiler, kapsam, adaylar, ittifaklar, adayP
       const { data: sons } = await supabase
         .from("sandik_sonuclari").select("*").eq("sandik_id", sandik.id);
       const next: Partial<Record<SecimTuru, FormState>> = {};
-      for (const t of aktifTurler) {
+      for (const t of effectiveTurler) {
         const fState = empty();
         const son = (sons ?? []).find((x: any) => x.secim_turu === t.value);
         if (son) { fState.sonucId = son.id; fState.kullanilan_oy = son.kullanilan_oy; fState.gecersiz_oy = son.gecersiz_oy; }
@@ -161,7 +169,7 @@ const SandikDuzenle = ({ sandiklar, partiler, kapsam, adaylar, ittifaklar, adayP
       }
       setForms(next);
     })();
-  }, [sandik?.id, partiler.length, adaylar.length, aktifTurler]);
+  }, [sandik?.id, partiler.length, adaylar.length, effectiveTurler]);
 
   const votables = useMemo<VotableItem[]>(() => {
     if (!sandik) return [];
@@ -224,8 +232,8 @@ const SandikDuzenle = ({ sandiklar, partiler, kapsam, adaylar, ittifaklar, adayP
         </CardHeader>
         <CardContent className="space-y-4">
           <Tabs value={step} onValueChange={(v) => setStep(v as SecimTuru)}>
-            <TabsList className="grid w-full h-auto" style={{ gridTemplateColumns: `repeat(${aktifTurler.length}, minmax(0, 1fr))` }}>
-              {aktifTurler.map((t) => {
+            <TabsList className="grid w-full h-auto" style={{ gridTemplateColumns: `repeat(${effectiveTurler.length}, minmax(0, 1fr))` }}>
+              {effectiveTurler.map((t) => {
                 const done = !!forms[t.value]?.sonucId;
                 return (
                   <TabsTrigger key={t.value} value={t.value} className="text-xs sm:text-sm py-2">
@@ -325,7 +333,7 @@ const MusahitYoneticiPanel = () => {
       const [{ data: okulRows }, { data: ilceRows }, { data: ilRows }] = await Promise.all([
         supabase.from("okullar").select("id, ad, ilce_id").in("id", assignedOkulIds),
         supabase.from("ilceler").select("id, ad, il_id"),
-        supabase.from("iller").select("id, ad"),
+        supabase.from("iller").select("id, ad, buyuksehir"),
       ]);
       const ilceMap = Object.fromEntries((ilceRows ?? []).map((i: any) => [i.id, i]));
       const ilMap = Object.fromEntries((ilRows ?? []).map((i: any) => [i.id, i]));
@@ -336,6 +344,7 @@ const MusahitYoneticiPanel = () => {
           id: o.id, ad: o.ad,
           ilce_id: o.ilce_id, ilce_ad: ilce?.ad ?? "",
           il_id: ilce?.il_id ?? "", il_ad: il?.ad ?? "",
+          buyuksehir: !!il?.buyuksehir,
         };
       });
     }
@@ -361,6 +370,7 @@ const MusahitYoneticiPanel = () => {
         okul_id: s.okul_id, okul_ad: o?.ad ?? "",
         ilce_id: o?.ilce_id ?? "", ilce_ad: o?.ilce_ad ?? "",
         il_id: o?.il_id ?? "", il_ad: o?.il_ad ?? "",
+        buyuksehir: !!o?.buyuksehir,
       };
     });
     setSandiklar(sandikList);
