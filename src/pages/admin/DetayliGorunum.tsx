@@ -11,17 +11,19 @@ import { SECIM_TURLERI, SecimTuru, secimKisa, turleriForMode, AppMode } from "@/
 import { useIlAdminIller } from "@/hooks/useIlAdminIller";
 import { groupByIttifak, IttifakGroupRow, IttifakPartiLink, decoratePartilerWithIttifak, ittifaklarForSecim, computeMilletvekiliDagilimi, ITTIFAK_BARAJ_YUZDE, VekilDagilimRow } from "@/lib/secimVeri";
 import ParlamentoChart from "@/components/ParlamentoChart";
+import { hesaplaMeclisDagilimi, KoltukSonuc } from "@/lib/meclis";
 
 interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; ittifak_id?: string | null; }
 interface Aday { id: string; ad: string; foto_url: string | null; ittifak_id: string | null; bagimsiz: boolean; sira: number | null; secim_turu: string; kisaltma?: string | null; renk?: string | null; }
 interface Ittifak { id: string; ad: string; kisaltma: string | null; renk: string | null; secim_turu?: SecimTuru | null; }
 interface AdayOy { id: string; sandik_id: string; aday_id: string; oy_sayisi: number; secim_turu: SecimTuru; }
-interface Il { id: string; ad: string; milletvekili_sayisi?: number | null; }
+interface Il { id: string; ad: string; milletvekili_sayisi?: number | null; buyuksehir?: boolean | null; nufus?: number | null; }
 interface Ilce { id: string; ad: string; il_id: string; }
 interface Okul { id: string; ad: string; ilce_id: string; }
 interface Sandik { id: string; okul_id: string; sandik_no: string; toplam_secmen: number; }
 interface Sonuc { id: string; sandik_id: string; kullanilan_oy: number; gecersiz_oy: number; secim_turu: SecimTuru; }
 interface Oy { id: string; sandik_id: string; parti_id: string; oy_sayisi: number; secim_turu: SecimTuru; }
+interface MeclisKap { id: string; secim_turu: "meclis" | "il_meclis"; il_id: string | null; ilce_id: string | null; toplam_uye: number; kontenjan: number; manuel: boolean; }
 interface BelediyeAday {
   id: string;
   parti_id: string;
@@ -68,6 +70,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
   const [adayOylari, setAdayOylari] = useState<AdayOy[]>([]);
   const [ittifakPartileri, setIttifakPartileri] = useState<IttifakPartiLink[]>([]);
   const [belediyeAdaylari, setBelediyeAdaylari] = useState<BelediyeAday[]>([]);
+  const [meclisKap, setMeclisKap] = useState<MeclisKap[]>([]);
   const [geo, setGeo] = useState<any>(null);
   const [ilceGeo, setIlceGeo] = useState<any>(null);
   const [ilceGeoLoading, setIlceGeoLoading] = useState(false);
@@ -82,8 +85,8 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
 
   useEffect(() => {
     (async () => {
-      const [il, ilc, ok, sa, so, pa, oy, ad, it, ao, ip, ba] = await Promise.all([
-        supabase.from("iller").select("id, ad, milletvekili_sayisi").order("ad"),
+      const [il, ilc, ok, sa, so, pa, oy, ad, it, ao, ip, ba, mk] = await Promise.all([
+        supabase.from("iller").select("id, ad, milletvekili_sayisi, buyuksehir, nufus").order("ad"),
         supabase.from("ilceler").select("id, ad, il_id"),
         supabase.from("okullar").select("id, ad, ilce_id"),
         supabase.from("sandiklar").select("id, okul_id, sandik_no, toplam_secmen"),
@@ -95,6 +98,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
         supabase.from("aday_oylari").select("id, sandik_id, aday_id, oy_sayisi, secim_turu"),
         supabase.from("ittifak_partileri" as any).select("*"),
         supabase.from("belediye_adaylari" as any).select("*"),
+        supabase.from("meclis_kapasite").select("id, secim_turu, il_id, ilce_id, toplam_uye, kontenjan, manuel"),
       ]);
       setIller((il.data ?? []) as any);
       setIlceler((ilc.data ?? []) as any);
@@ -108,6 +112,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       setAdayOylari((ao.data ?? []) as any);
       setIttifakPartileri((ip.data ?? []) as any);
       setBelediyeAdaylari((ba.data ?? []) as any);
+      setMeclisKap((mk.data ?? []) as any);
     })();
     fetch("/maps/tr-cities.json").then((r) => r.json()).then(setGeo).catch(() => setGeo(null));
   }, []);
@@ -541,6 +546,44 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       .sort((a, b) => b.vekil - a.vekil || b.oy - a.oy);
     return { rows, toplamSandalye, kapsamLabel: "Türkiye Geneli" };
   }, [isMilletvekili, seciliIlId, iller, ilSandikIds, oylarBySecim, partilerForSecim, ittifaklarOfSecim]);
+
+  // ===== Meclis (ilçe / il genel) koltuk dağılımı =====
+  // secim === "meclis" + ilçe seçili → o ilçe için
+  // secim === "il_meclis" + il seçili → o il için (büyükşehir olmayan)
+  const isMeclisTuru = secim === "meclis" || secim === "il_meclis";
+  const meclisDagilim = useMemo(() => {
+    if (!isMeclisTuru) return null;
+    let scopeIds: Set<string> | null = null;
+    let kapKey = "";
+    let kapsamLabel = "";
+    if (secim === "meclis" && seciliIlceId) {
+      const okulIds = okullar.filter((o) => o.ilce_id === seciliIlceId).map((o) => o.id);
+      scopeIds = new Set(sandiklar.filter((s) => okulIds.includes(s.okul_id)).map((s) => s.id));
+      kapKey = `meclis::${seciliIlceId}`;
+      kapsamLabel = `${ilceById[seciliIlceId]?.ad ?? ""} İlçe Meclisi`;
+    } else if (secim === "il_meclis" && seciliIlId) {
+      scopeIds = ilSandikIds[seciliIlId] ?? new Set();
+      kapKey = `il_meclis:${seciliIlId}:`;
+      const il = iller.find((x) => x.id === seciliIlId);
+      kapsamLabel = `${il?.ad ?? ""} İl Genel Meclisi`;
+    }
+    if (!scopeIds) return null;
+    const kap = meclisKap.find((k) => {
+      const key = `${k.secim_turu}:${k.il_id ?? ""}:${k.ilce_id ?? ""}`;
+      return key === kapKey;
+    });
+    const toplamUye = kap?.toplam_uye ?? 0;
+    const kontenjan = secim === "il_meclis" ? 0 : (kap?.kontenjan ?? 0);
+    // Parti oyları topla
+    const sums: Record<string, number> = {};
+    oylarBySecim.forEach((o) => {
+      if (!scopeIds!.has(o.sandik_id)) return;
+      sums[o.parti_id] = (sums[o.parti_id] || 0) + (o.oy_sayisi || 0);
+    });
+    const oylar = Object.entries(sums).map(([parti_id, oy]) => ({ parti_id, oy }));
+    const res = hesaplaMeclisDagilimi(oylar, toplamUye, kontenjan);
+    return { ...res, toplamUye, kontenjan, kapsamLabel, manuel: !!kap?.manuel };
+  }, [isMeclisTuru, secim, seciliIlceId, seciliIlId, okullar, sandiklar, ilSandikIds, meclisKap, oylarBySecim, ilceById, iller]);
 
   return (
     <div className="space-y-4">
@@ -1055,6 +1098,73 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
             {isMilletvekili && vekilDagilim && vekilDagilim.toplamSandalye === 0 && (
               <div className="border-t pt-3 mt-3 text-xs text-muted-foreground">
                 Milletvekili dağılımı için Süperadmin → İl/İlçe/Okul ekranından her ile düşen milletvekili sayısı girilmelidir.
+              </div>
+            )}
+            {isMeclisTuru && meclisDagilim && meclisDagilim.toplamUye > 0 && (
+              <div className="border-t pt-3 mt-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5 text-primary" />
+                    Meclis Koltuk Dağılımı
+                  </p>
+                  <Badge variant="outline" className="text-[10px]">
+                    %10 baraj · {meclisDagilim.toplamUye} üye{meclisDagilim.kontenjan > 0 ? ` · ${meclisDagilim.kontenjan} kontenjan` : ""}
+                  </Badge>
+                </div>
+                <p className="text-[10px] text-muted-foreground">
+                  {meclisDagilim.kapsamLabel} · %10 altı partiler elenir{meclisDagilim.kontenjan > 0 ? `, 1. partiye ${meclisDagilim.kontenjan} kontenjan koltuk verilir` : ""}, kalan koltuklar D'Hondt ile dağıtılır.
+                </p>
+                {meclisDagilim.dagilim.length === 0 ? (
+                  <p className="text-xs text-muted-foreground py-2 text-center">Henüz oy verisi yok veya baraj üstü parti yok.</p>
+                ) : (
+                  <>
+                    <div className="rounded-lg border bg-background/40 p-2">
+                      <ParlamentoChart
+                        seats={meclisDagilim.dagilim.filter((r) => r.toplam > 0).map((r) => {
+                          const p = partiById[r.parti_id];
+                          return {
+                            parti_id: r.parti_id,
+                            ad: p?.ad || "—",
+                            kisaltma: p?.kisaltma || null,
+                            renk: p?.renk || "#888",
+                            vekil: r.toplam,
+                          };
+                        })}
+                        toplamSandalye={meclisDagilim.toplamUye}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      {meclisDagilim.dagilim.map((r: KoltukSonuc) => {
+                        const p = partiById[r.parti_id];
+                        return (
+                          <div key={r.parti_id} className="flex items-center gap-2 text-xs p-1.5 rounded">
+                            <span className="w-3 h-3 rounded shrink-0" style={{ backgroundColor: p?.renk || "#888" }} />
+                            <div className="flex-1 min-w-0">
+                              <div className="font-medium truncate">{p?.kisaltma || p?.ad || "—"}</div>
+                              <div className="text-[10px] text-muted-foreground">{r.oy.toLocaleString("tr")} oy · %{r.yuzde.toFixed(1)}</div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <div className="text-base font-bold tabular-nums" style={{ color: p?.renk || undefined }}>{r.toplam}</div>
+                              <div className="text-[9px] text-muted-foreground">
+                                {r.kontenjan > 0 ? `${r.kontenjan} kont + ${r.dhondt} dh` : "üye"}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {meclisDagilim.barajAlti.length > 0 && (
+                      <p className="text-[10px] text-muted-foreground italic">
+                        Baraj altı ({meclisDagilim.barajAlti.length} parti): koltuk verilmedi.
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+            {isMeclisTuru && meclisDagilim && meclisDagilim.toplamUye === 0 && (seciliIlceId || (secim === "il_meclis" && seciliIlId)) && (
+              <div className="border-t pt-3 mt-3 text-xs text-muted-foreground">
+                Meclis koltuk dağılımı için Süperadmin → Coğrafya ekranından nüfus girip "Meclis Üye Sayılarını Hesapla" butonuna basın.
               </div>
             )}
           </CardContent>

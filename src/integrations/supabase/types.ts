@@ -213,18 +213,21 @@ export type Database = {
           created_at: string
           id: string
           il_id: string
+          nufus: number
         }
         Insert: {
           ad: string
           created_at?: string
           id?: string
           il_id: string
+          nufus?: number
         }
         Update: {
           ad?: string
           created_at?: string
           id?: string
           il_id?: string
+          nufus?: number
         }
         Relationships: [
           {
@@ -243,6 +246,7 @@ export type Database = {
           created_at: string
           id: string
           milletvekili_sayisi: number
+          nufus: number
           plaka: number | null
         }
         Insert: {
@@ -251,6 +255,7 @@ export type Database = {
           created_at?: string
           id?: string
           milletvekili_sayisi?: number
+          nufus?: number
           plaka?: number | null
         }
         Update: {
@@ -259,6 +264,7 @@ export type Database = {
           created_at?: string
           id?: string
           milletvekili_sayisi?: number
+          nufus?: number
           plaka?: number | null
         }
         Relationships: []
@@ -335,7 +341,9 @@ export type Database = {
           id: string
           il_id: string | null
           ilce_id: string | null
+          kontenjan: number
           kontenjan_override: number | null
+          manuel: boolean
           secim_turu: Database["public"]["Enums"]["secim_turu"]
           toplam_uye: number
           updated_at: string
@@ -345,7 +353,9 @@ export type Database = {
           id?: string
           il_id?: string | null
           ilce_id?: string | null
+          kontenjan?: number
           kontenjan_override?: number | null
+          manuel?: boolean
           secim_turu?: Database["public"]["Enums"]["secim_turu"]
           toplam_uye?: number
           updated_at?: string
@@ -355,7 +365,9 @@ export type Database = {
           id?: string
           il_id?: string | null
           ilce_id?: string | null
+          kontenjan?: number
           kontenjan_override?: number | null
+          manuel?: boolean
           secim_turu?: Database["public"]["Enums"]["secim_turu"]
           toplam_uye?: number
           updated_at?: string
