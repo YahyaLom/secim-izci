@@ -1100,6 +1100,73 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
                 Milletvekili dağılımı için Süperadmin → İl/İlçe/Okul ekranından her ile düşen milletvekili sayısı girilmelidir.
               </div>
             )}
+            {isMeclisTuru && meclisDagilim && meclisDagilim.toplamUye > 0 && (
+              <div className="border-t pt-3 mt-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5 text-primary" />
+                    Meclis Koltuk Dağılımı
+                  </p>
+                  <Badge variant="outline" className="text-[10px]">
+                    %10 baraj · {meclisDagilim.toplamUye} üye{meclisDagilim.kontenjan > 0 ? ` · ${meclisDagilim.kontenjan} kontenjan` : ""}
+                  </Badge>
+                </div>
+                <p className="text-[10px] text-muted-foreground">
+                  {meclisDagilim.kapsamLabel} · %10 altı partiler elenir{meclisDagilim.kontenjan > 0 ? `, 1. partiye ${meclisDagilim.kontenjan} kontenjan koltuk verilir` : ""}, kalan koltuklar D'Hondt ile dağıtılır.
+                </p>
+                {meclisDagilim.dagilim.length === 0 ? (
+                  <p className="text-xs text-muted-foreground py-2 text-center">Henüz oy verisi yok veya baraj üstü parti yok.</p>
+                ) : (
+                  <>
+                    <div className="rounded-lg border bg-background/40 p-2">
+                      <ParlamentoChart
+                        seats={meclisDagilim.dagilim.filter((r) => r.toplam > 0).map((r) => {
+                          const p = partiById[r.parti_id];
+                          return {
+                            parti_id: r.parti_id,
+                            ad: p?.ad || "—",
+                            kisaltma: p?.kisaltma || null,
+                            renk: p?.renk || "#888",
+                            vekil: r.toplam,
+                          };
+                        })}
+                        toplamSandalye={meclisDagilim.toplamUye}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      {meclisDagilim.dagilim.map((r: KoltukSonuc) => {
+                        const p = partiById[r.parti_id];
+                        return (
+                          <div key={r.parti_id} className="flex items-center gap-2 text-xs p-1.5 rounded">
+                            <span className="w-3 h-3 rounded shrink-0" style={{ backgroundColor: p?.renk || "#888" }} />
+                            <div className="flex-1 min-w-0">
+                              <div className="font-medium truncate">{p?.kisaltma || p?.ad || "—"}</div>
+                              <div className="text-[10px] text-muted-foreground">{r.oy.toLocaleString("tr")} oy · %{r.yuzde.toFixed(1)}</div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <div className="text-base font-bold tabular-nums" style={{ color: p?.renk || undefined }}>{r.toplam}</div>
+                              <div className="text-[9px] text-muted-foreground">
+                                {r.kontenjan > 0 ? `${r.kontenjan} kont + ${r.dhondt} dh` : "üye"}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {meclisDagilim.barajAlti.length > 0 && (
+                      <p className="text-[10px] text-muted-foreground italic">
+                        Baraj altı ({meclisDagilim.barajAlti.length} parti): koltuk verilmedi.
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+            {isMeclisTuru && meclisDagilim && meclisDagilim.toplamUye === 0 && (seciliIlceId || (secim === "il_meclis" && seciliIlId)) && (
+              <div className="border-t pt-3 mt-3 text-xs text-muted-foreground">
+                Meclis koltuk dağılımı için Süperadmin → Coğrafya ekranından nüfus girip "Meclis Üye Sayılarını Hesapla" butonuna basın.
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
