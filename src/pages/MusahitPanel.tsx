@@ -11,7 +11,7 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { NumberInput } from "@/components/NumberInput";
 import { toast } from "sonner";
 import { CheckCircle2, Lock, School, Save, ArrowLeft, ArrowRight } from "lucide-react";
-import { SECIM_TURLERI, SecimTuru, secimLabel, secimKisa, KapsamRow, turleriForMode, modeLabel } from "@/lib/secim";
+import { SECIM_TURLERI, SecimTuru, secimLabel, secimKisa, KapsamRow, turleriForMode, turleriForIl, modeLabel } from "@/lib/secim";
 import { useAppMode } from "@/hooks/useAppMode";
 import {
   Parti, Aday, Ittifak, AdayPartiLink, VotableItem,
@@ -21,12 +21,12 @@ import {
 interface SandikInfo {
   id: string; sandik_no: string; toplam_secmen: number; toplam_secmen_locked: boolean;
   okul_ad: string; ilce_ad: string; il_ad: string; il_id: string; ilce_id: string;
+  buyuksehir: boolean;
 }
 
 const MusahitPanel = () => {
   const { profile, user } = useAuth();
   const { mode } = useAppMode();
-  const aktifTurler = useMemo(() => turleriForMode(mode).map((v) => SECIM_TURLERI.find((x) => x.value === v)!), [mode]);
   const [sandiklar, setSandiklar] = useState<SandikInfo[]>([]);
   const [selSandikId, setSelSandikId] = useState<string | null>(null);
   const [step, setStep] = useState(0);
@@ -52,7 +52,7 @@ const MusahitPanel = () => {
       const [{ data: ms }, { data: pa }, { data: kp }, adayDs] = await Promise.all([
         supabase
           .from("musahit_sandik")
-          .select("sandik_id, sandiklar(id, sandik_no, toplam_secmen, toplam_secmen_locked, okullar(ad, ilceler(id, ad, iller(id, ad))))")
+          .select("sandik_id, sandiklar(id, sandik_no, toplam_secmen, toplam_secmen_locked, okullar(ad, ilceler(id, ad, iller(id, ad, buyuksehir))))")
           .eq("user_id", user.id),
         supabase.from("partiler").select("*").order("sira"),
         supabase.from("parti_secim_kapsam").select("*"),
@@ -68,6 +68,7 @@ const MusahitPanel = () => {
         ilce_id: row.sandiklar.okullar?.ilceler?.id ?? "",
         il_ad: row.sandiklar.okullar?.ilceler?.iller?.ad ?? "",
         il_id: row.sandiklar.okullar?.ilceler?.iller?.id ?? "",
+        buyuksehir: !!row.sandiklar.okullar?.ilceler?.iller?.buyuksehir,
       }));
       list.sort((a, b) => a.sandik_no.localeCompare(b.sandik_no, "tr"));
       setSandiklar(list);
@@ -82,6 +83,10 @@ const MusahitPanel = () => {
   }, [user]);
 
   const selSandik = useMemo(() => sandiklar.find((s) => s.id === selSandikId) ?? null, [sandiklar, selSandikId]);
+  const aktifTurler = useMemo(
+    () => turleriForIl(mode, selSandik?.buyuksehir).map((v) => SECIM_TURLERI.find((x) => x.value === v)!),
+    [mode, selSandik?.buyuksehir],
+  );
   const aktifTur: SecimTuru = aktifTurler[step]?.value ?? aktifTurler[0]?.value ?? "il_belediye";
   const votables: VotableItem[] = useMemo(() => {
     if (!selSandik) return [];
