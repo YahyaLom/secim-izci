@@ -905,18 +905,50 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
                 : genel.ranking;
               return activeRanking?.length ? (
                 activeRanking.map((r, idx) => (
-                <div key={r.parti.id} className="space-y-1">
-                  <div className="flex items-center gap-2 text-sm">
-                    <span className="w-5 text-xs font-semibold text-muted-foreground">{idx + 1}</span>
-                    <span className="w-3 h-3 rounded shrink-0" style={{ backgroundColor: r.parti.renk || "#888" }} />
-                    <span className="font-medium flex-1 truncate">{r.parti.kisaltma || r.parti.ad}</span>
-                    <span className="tabular-nums text-xs">{r.oy.toLocaleString("tr")}</span>
-                    <Badge variant="secondary" className="tabular-nums text-xs">%{r.oran.toFixed(1)}</Badge>
-                  </div>
-                  <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
-                    <div className="h-full rounded-full transition-all" style={{ width: `${r.oran}%`, backgroundColor: r.parti.renk || "#888" }} />
-                  </div>
-                </div>
+                  (() => {
+                    const aday = getBelediyeAday(r.parti.id, activeScopeId);
+                    const partiFull = partiById[r.parti.id];
+                    const partiLogo = (partiFull as any)?.logo_url as string | undefined;
+                    return (
+                      <div key={r.parti.id} className="space-y-1">
+                        <div className="flex items-center gap-2 text-sm">
+                          <span className="w-5 text-xs font-semibold text-muted-foreground">{idx + 1}</span>
+                          {aday ? (
+                            <div className="relative shrink-0">
+                              <Avatar className="w-8 h-8 border-2" style={{ borderColor: r.parti.renk || "#888" }}>
+                                {aday.foto_url ? <AvatarImage src={aday.foto_url} alt={aday.ad} /> : null}
+                                <AvatarFallback className="text-[10px]">{aday.ad.split(" ").map((s) => s[0]).slice(0, 2).join("")}</AvatarFallback>
+                              </Avatar>
+                              <div
+                                className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full border border-background overflow-hidden flex items-center justify-center text-white text-[7px] font-bold"
+                                style={{ backgroundColor: partiLogo ? "white" : (r.parti.renk || "#888") }}
+                                title={r.parti.ad}
+                              >
+                                {partiLogo ? <img src={partiLogo} alt="" className="w-full h-full object-contain" /> : (r.parti.kisaltma || r.parti.ad).slice(0, 2)}
+                              </div>
+                            </div>
+                          ) : (
+                            <span className="w-3 h-3 rounded shrink-0" style={{ backgroundColor: r.parti.renk || "#888" }} />
+                          )}
+                          <div className="flex-1 min-w-0">
+                            {aday ? (
+                              <>
+                                <p className="font-medium truncate leading-tight">{aday.ad}</p>
+                                <p className="text-[10px] text-muted-foreground truncate">{r.parti.kisaltma || r.parti.ad}</p>
+                              </>
+                            ) : (
+                              <span className="font-medium truncate block">{r.parti.kisaltma || r.parti.ad}</span>
+                            )}
+                          </div>
+                          <span className="tabular-nums text-xs">{r.oy.toLocaleString("tr")}</span>
+                          <Badge variant="secondary" className="tabular-nums text-xs">%{r.oran.toFixed(1)}</Badge>
+                        </div>
+                        <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
+                          <div className="h-full rounded-full transition-all" style={{ width: `${r.oran}%`, backgroundColor: r.parti.renk || "#888" }} />
+                        </div>
+                      </div>
+                    );
+                  })()
                 ))
               ) : (
                 <p className="text-sm text-muted-foreground py-8 text-center">Henüz oy verisi yok.</p>
