@@ -300,6 +300,7 @@ export type Database = {
           il_id: string | null
           ilce_id: string | null
           kontenjan_override: number | null
+          secim_turu: Database["public"]["Enums"]["secim_turu"]
           toplam_uye: number
           updated_at: string
         }
@@ -309,6 +310,7 @@ export type Database = {
           il_id?: string | null
           ilce_id?: string | null
           kontenjan_override?: number | null
+          secim_turu?: Database["public"]["Enums"]["secim_turu"]
           toplam_uye?: number
           updated_at?: string
         }
@@ -318,6 +320,7 @@ export type Database = {
           il_id?: string | null
           ilce_id?: string | null
           kontenjan_override?: number | null
+          secim_turu?: Database["public"]["Enums"]["secim_turu"]
           toplam_uye?: number
           updated_at?: string
         }
