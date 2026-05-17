@@ -42,9 +42,6 @@ const MusahitPanel = () => {
   const [toplamSecmen, setToplamSecmen] = useState(0); // sandık ortak alanı
   const [busy, setBusy] = useState(false);
 
-  // step modlar arası değişince sınırla
-  useEffect(() => { if (step >= aktifTurler.length) setStep(0); }, [aktifTurler, step]);
-
   // Initial load
   useEffect(() => {
     if (!user) return;
@@ -87,6 +84,8 @@ const MusahitPanel = () => {
     () => turleriForIl(mode, selSandik?.buyuksehir).map((v) => SECIM_TURLERI.find((x) => x.value === v)!),
     [mode, selSandik?.buyuksehir],
   );
+  // step modlar arası değişince sınırla
+  useEffect(() => { if (step >= aktifTurler.length) setStep(0); }, [aktifTurler, step]);
   const aktifTur: SecimTuru = aktifTurler[step]?.value ?? aktifTurler[0]?.value ?? "il_belediye";
   const votables: VotableItem[] = useMemo(() => {
     if (!selSandik) return [];
