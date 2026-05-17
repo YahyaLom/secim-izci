@@ -153,34 +153,37 @@ export type Database = {
       belediye_adaylari: {
         Row: {
           ad: string
+          bagimsiz: boolean
           created_at: string
           foto_url: string | null
           id: string
           il_id: string | null
           ilce_id: string | null
-          parti_id: string
+          parti_id: string | null
           secim_turu: Database["public"]["Enums"]["secim_turu"]
           updated_at: string
         }
         Insert: {
           ad: string
+          bagimsiz?: boolean
           created_at?: string
           foto_url?: string | null
           id?: string
           il_id?: string | null
           ilce_id?: string | null
-          parti_id: string
+          parti_id?: string | null
           secim_turu: Database["public"]["Enums"]["secim_turu"]
           updated_at?: string
         }
         Update: {
           ad?: string
+          bagimsiz?: boolean
           created_at?: string
           foto_url?: string | null
           id?: string
           il_id?: string | null
           ilce_id?: string | null
-          parti_id?: string
+          parti_id?: string | null
           secim_turu?: Database["public"]["Enums"]["secim_turu"]
           updated_at?: string
         }
