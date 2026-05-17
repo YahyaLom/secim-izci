@@ -11,7 +11,7 @@ import { NumberInput } from "@/components/NumberInput";
 import { toast } from "sonner";
 import { ChevronRight, Plus, Trash2, ArrowLeft, School, MapPin, Vote, Lock } from "lucide-react";
 
-interface Il { id: string; ad: string; plaka: number | null; milletvekili_sayisi: number; }
+interface Il { id: string; ad: string; plaka: number | null; milletvekili_sayisi: number; buyuksehir: boolean; }
 interface Ilce { id: string; ad: string; il_id: string; }
 interface Okul { id: string; ad: string; ilce_id: string; }
 interface Sandik { id: string; okul_id: string; sandik_no: string; toplam_secmen: number; toplam_secmen_locked: boolean; }
@@ -115,22 +115,45 @@ const Cografya = () => {
       const { error } = await supabase.from("iller").update({ milletvekili_sayisi: val }).eq("id", il.id);
       if (error) toast.error(error.message);
     };
+    const toggleBuyuksehir = async (il: Il, val: boolean) => {
+      setIller((prev) => prev.map((x) => x.id === il.id ? { ...x, buyuksehir: val } : x));
+      const { error } = await supabase.from("iller").update({ buyuksehir: val } as any).eq("id", il.id);
+      if (error) {
+        toast.error(error.message);
+      } else {
+        toast.success(`${il.ad} ${val ? "büyükşehir" : "büyükşehir değil"} olarak işaretlendi`);
+      }
+    };
     const toplamMv = iller.reduce((a, i) => a + (i.milletvekili_sayisi || 0), 0);
+    const buyukCount = iller.filter((i) => i.buyuksehir).length;
     return (
       <div className="space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h2 className="text-2xl font-semibold">İller (81)</h2>
-          <Badge variant="secondary" className="text-xs">Toplam Milletvekili: <strong className="ml-1">{toplamMv}</strong></Badge>
+          <div className="flex gap-2 flex-wrap">
+            <Badge variant="secondary" className="text-xs">Toplam Milletvekili: <strong className="ml-1">{toplamMv}</strong></Badge>
+            <Badge variant="outline" className="text-xs">Büyükşehir: <strong className="ml-1">{buyukCount}</strong></Badge>
+          </div>
         </div>
-        <p className="text-xs text-muted-foreground">Her ilin sağındaki kutudan o ile düşen milletvekili sayısını girebilirsiniz. D'Hondt hesabı bu değeri kullanır.</p>
+        <p className="text-xs text-muted-foreground">
+          Her ilin sağındaki kutudan milletvekili sayısını girebilirsiniz. <strong>Büyükşehir</strong> anahtarı
+          il'in büyükşehir olup olmadığını belirler — büyükşehir olmayan illerde ayrıca "İl Genel Meclis Üyesi" oyu girilir.
+        </p>
         <Input placeholder="İl ara..." value={filter} onChange={(e) => setFilter(e.target.value)} />
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((il) => (
             <div key={il.id} className="flex items-center gap-2 p-2 bg-card border rounded-lg hover:border-primary hover:shadow-soft transition-all">
               <button onClick={() => openIl(il)} className="flex items-center gap-3 flex-1 min-w-0 text-left">
                 <span className="w-10 h-10 rounded-md gradient-hero text-primary-foreground font-bold flex items-center justify-center text-sm shrink-0">{il.plaka}</span>
-                <span className="font-medium truncate">{il.ad}</span>
+                <span className="font-medium truncate">
+                  {il.ad}
+                  {il.buyuksehir && <Badge variant="secondary" className="ml-2 text-[9px] px-1 py-0">BŞ</Badge>}
+                </span>
               </button>
+              <div className="flex items-center gap-1 shrink-0" title="Büyükşehir mi?">
+                <span className="text-[10px] text-muted-foreground">BŞ</span>
+                <Switch checked={!!il.buyuksehir} onCheckedChange={(v) => toggleBuyuksehir(il, v)} />
+              </div>
               <div className="flex items-center gap-1 shrink-0" title="Milletvekili sayısı">
                 <Vote className="w-3.5 h-3.5 text-muted-foreground" />
                 <Input
