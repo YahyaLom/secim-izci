@@ -907,7 +907,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
               )}
             </div>
           </CardHeader>
-          <CardContent className="space-y-2 max-h-[520px] overflow-y-auto">
+          <CardContent className="space-y-2 max-h-[640px] overflow-y-auto">
             {(() => {
               // Milletvekili modunda: ittifak grupları (alt parti detayı ile)
               if (isMilletvekili && milletvekiliGroups) {

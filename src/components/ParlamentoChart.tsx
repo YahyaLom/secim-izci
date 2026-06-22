@@ -19,7 +19,7 @@ interface Props {
  * Her milletvekili bir nokta (koltuk) ile temsil edilir.
  * Koltuklar partilerin vekil sayılarına göre soldan sağa renklendirilir.
  */
-const ParlamentoChart = ({ seats, toplamSandalye, height = 220 }: Props) => {
+const ParlamentoChart = ({ seats, toplamSandalye, height = 320 }: Props) => {
   const { points, viewBox } = useMemo(() => {
     const total = Math.max(
       0,
