@@ -659,7 +659,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
 
       <div className={hideNationalStrip ? "grid gap-4" : "grid gap-4 lg:grid-cols-3"}>
         {/* Harita */}
-        <Card className={hideNationalStrip ? "overflow-hidden" : "lg:col-span-2 overflow-hidden"}>
+        <Card className={hideNationalStrip ? "overflow-hidden flex flex-col" : "lg:col-span-2 overflow-hidden flex flex-col"}>
           <CardHeader className="pb-2 flex-row items-center justify-between">
             <div>
               <CardTitle className="text-base flex items-center gap-2">
@@ -676,10 +676,10 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
               </Button>
             )}
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex-1 flex flex-col">
             {!seciliIl ? (
               <div className="relative">
-                <svg viewBox={ilMap.viewBox} className="w-full h-auto" preserveAspectRatio="xMidYMid meet">
+                <svg viewBox={ilMap.viewBox} className="w-full h-auto max-h-[640px] mx-auto block" preserveAspectRatio="xMidYMid meet">
                   <defs>
                     <pattern id="noData" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
                       <rect width="6" height="6" fill="hsl(var(--muted))" />
@@ -769,7 +769,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
               </div>
             ) : ilceGeo && ilceMapPaths.length > 0 ? (
               <div className="relative">
-                <svg viewBox={ilceMap.viewBox} className="w-full h-auto" preserveAspectRatio="xMidYMid meet">
+                <svg viewBox={ilceMap.viewBox} className="w-full h-auto max-h-[640px] mx-auto block" preserveAspectRatio="xMidYMid meet">
                   <defs>
                     <pattern id="noDataIlce" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
                       <rect width="6" height="6" fill="hsl(var(--muted))" />
@@ -892,7 +892,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
         </Card>
 
         {/* Yan panel: ya seçili il sonucu ya da küresel sıralama */}
-        <Card>
+        <Card className="flex flex-col">
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
               <Trophy className="w-4 h-4 text-primary" />
@@ -907,7 +907,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
               )}
             </div>
           </CardHeader>
-          <CardContent className="space-y-2 max-h-[640px] overflow-y-auto">
+          <CardContent className="space-y-2 flex-1 overflow-y-auto min-h-0 max-h-[720px]">
             {(() => {
               // Milletvekili modunda: ittifak grupları (alt parti detayı ile)
               if (isMilletvekili && milletvekiliGroups) {
