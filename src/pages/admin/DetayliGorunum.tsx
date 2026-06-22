@@ -892,7 +892,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
         </Card>
 
         {/* Yan panel: ya seçili il sonucu ya da küresel sıralama */}
-        <Card>
+        <Card className="flex flex-col">
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
               <Trophy className="w-4 h-4 text-primary" />
@@ -907,7 +907,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
               )}
             </div>
           </CardHeader>
-          <CardContent className="space-y-2 max-h-[640px] overflow-y-auto">
+          <CardContent className="space-y-2 flex-1 overflow-y-auto min-h-0 max-h-[720px]">
             {(() => {
               // Milletvekili modunda: ittifak grupları (alt parti detayı ile)
               if (isMilletvekili && milletvekiliGroups) {
