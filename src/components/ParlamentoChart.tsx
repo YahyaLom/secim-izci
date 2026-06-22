@@ -36,7 +36,9 @@ const ParlamentoChart = ({ seats, toplamSandalye, height = 220 }: Props) => {
     });
 
     // Yarım daire için satır (ring) sayısını koltuk yoğunluğuna göre belirle
-    const rows = total <= 60 ? 4 : total <= 150 ? 6 : total <= 300 ? 8 : total <= 500 ? 10 : 12;
+    const desiredRows = total <= 60 ? 4 : total <= 150 ? 6 : total <= 300 ? 8 : total <= 500 ? 10 : 12;
+    // Halka sayısı toplam koltuktan büyük olamaz — aksi halde aşağıdaki dengeleme döngüsü sonsuza girer
+    const rows = Math.max(1, Math.min(desiredRows, total));
     const cx = 400;
     const cy = 380;
     const rOuter = 360;
@@ -53,14 +55,16 @@ const ParlamentoChart = ({ seats, toplamSandalye, height = 220 }: Props) => {
     // Toplamı düzelt
     let diff = total - ringCounts.reduce((a, b) => a + b, 0);
     let idx = ringCounts.length - 1;
-    while (diff !== 0 && idx >= 0) {
+    // Güvenlik: en fazla rows*total iterasyon — herhangi bir nedenle düzeltilemezse çık
+    let guard = rows * Math.max(1, Math.abs(diff)) + rows + 1;
+    while (diff !== 0 && guard-- > 0) {
       const delta = diff > 0 ? 1 : -1;
       if (ringCounts[idx] + delta >= 1) {
         ringCounts[idx] += delta;
         diff -= delta;
       }
       idx--;
-      if (idx < 0 && diff !== 0) idx = ringCounts.length - 1;
+      if (idx < 0) idx = ringCounts.length - 1;
     }
 
     // Koltuk noktalarını sırala: en dış halkadan başlayarak soldan sağa
