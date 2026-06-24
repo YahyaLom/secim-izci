@@ -239,6 +239,31 @@ const AdayListesi = ({ adaylar, ittifaklar, partiler, adayPartileri, reload }: {
               <div><Label>Aday Adı</Label><Input value={form.ad} onChange={(e) => setForm({ ...form, ad: e.target.value })} /></div>
               <div><Label>Sıra</Label><Input type="number" value={form.sira} onChange={(e) => setForm({ ...form, sira: parseInt(e.target.value) || 0 })} /></div>
 
+              <div>
+                <Label>Aday Rengi (opsiyonel)</Label>
+                <p className="text-xs text-muted-foreground mb-1">
+                  Atanırsa sonuçlarda bu renk kullanılır. Boş bırakılırsa ittifak/parti rengi uygulanır.
+                </p>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={form.renk ?? "#3b82f6"}
+                    onChange={(e) => setForm({ ...form, renk: e.target.value })}
+                    className="w-12 h-10 rounded border bg-background cursor-pointer"
+                  />
+                  <Input
+                    value={form.renk ?? ""}
+                    placeholder="#3b82f6"
+                    onChange={(e) => setForm({ ...form, renk: e.target.value || null })}
+                  />
+                  {form.renk && (
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setForm({ ...form, renk: null })}>
+                      Sıfırla
+                    </Button>
+                  )}
+                </div>
+              </div>
+
               <div className="flex items-center justify-between p-3 rounded-lg border bg-muted/40">
                 <Label htmlFor="bagimsiz" className="cursor-pointer">Bağımsız Aday</Label>
                 <Switch id="bagimsiz" checked={form.bagimsiz} onCheckedChange={(v) => setForm({ ...form, bagimsiz: v, ittifak_id: v ? null : form.ittifak_id, parti_ids: v ? new Set() : form.parti_ids })} />
@@ -301,6 +326,12 @@ const AdayListesi = ({ adaylar, ittifaklar, partiler, adayPartileri, reload }: {
                       <div className="flex flex-wrap gap-1 mt-1">
                         {a.bagimsiz && <Badge variant="outline" className="text-[10px]">Bağımsız</Badge>}
                         {ittifak && <Badge className="text-[10px]" style={{ backgroundColor: ittifak.renk ?? undefined }}>{ittifak.ad}</Badge>}
+                        {a.renk && (
+                          <Badge variant="outline" className="text-[10px] gap-1">
+                            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: a.renk }} />
+                            Özel renk
+                          </Badge>
+                        )}
                       </div>
                     </div>
                   </div>
