@@ -25,6 +25,7 @@ export interface Parti {
 export interface Aday {
   id: string; ad: string; foto_url: string | null; ittifak_id: string | null;
   bagimsiz: boolean; sira: number | null; secim_turu: string;
+  renk?: string | null;
 }
 export interface Ittifak { id: string; ad: string; kisaltma: string | null; renk: string | null; }
 export interface AdayPartiLink { aday_id: string; parti_id: string; }
@@ -48,8 +49,8 @@ export const adayToVotable = (
     .map((pid) => partiler.find((p) => p.id === pid))
     .filter(Boolean)
     .map((p) => ({ id: p!.id, ad: p!.ad, kisaltma: p!.kisaltma, renk: p!.renk, logo_url: p!.logo_url }));
-  // Renk önceliği: ittifak > ilk destekleyen parti > primary
-  const renk = ittifak?.renk || destek[0]?.renk || "#3b82f6";
+  // Renk önceliği: adayın kendi rengi > ittifak > ilk destekleyen parti > primary
+  const renk = a.renk || ittifak?.renk || destek[0]?.renk || "#3b82f6";
   return {
     id: a.id,
     kind: "aday",
