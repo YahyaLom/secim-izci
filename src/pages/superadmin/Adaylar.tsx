@@ -29,6 +29,7 @@ interface Aday {
   bagimsiz: boolean;
   sira: number | null;
   secim_turu: string;
+  renk: string | null;
 }
 interface AdayParti { id: string; aday_id: string; parti_id: string; }
 
@@ -107,6 +108,7 @@ const AdayListesi = ({ adaylar, ittifaklar, partiler, adayPartileri, reload }: {
     ittifak_id: null as string | null,
     bagimsiz: false,
     sira: 0,
+    renk: null as string | null,
     parti_ids: new Set<string>(),
   });
   const [uploading, setUploading] = useState(false);
@@ -120,7 +122,7 @@ const AdayListesi = ({ adaylar, ittifaklar, partiler, adayPartileri, reload }: {
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ ad: "", foto_url: null, ittifak_id: null, bagimsiz: false, sira: adaylar.length, parti_ids: new Set() });
+    setForm({ ad: "", foto_url: null, ittifak_id: null, bagimsiz: false, sira: adaylar.length, renk: null, parti_ids: new Set() });
     setOpen(true);
   };
 
@@ -132,6 +134,7 @@ const AdayListesi = ({ adaylar, ittifaklar, partiler, adayPartileri, reload }: {
       ittifak_id: a.ittifak_id,
       bagimsiz: a.bagimsiz,
       sira: a.sira ?? 0,
+      renk: a.renk ?? null,
       parti_ids: new Set(adayPartiIds(a.id)),
     });
     setOpen(true);
@@ -170,6 +173,7 @@ const AdayListesi = ({ adaylar, ittifaklar, partiler, adayPartileri, reload }: {
       ittifak_id: form.bagimsiz ? null : form.ittifak_id,
       bagimsiz: form.bagimsiz,
       sira: form.sira,
+      renk: form.renk,
       secim_turu: "cumhurbaskanligi",
     };
     let aday_id = editing?.id;
