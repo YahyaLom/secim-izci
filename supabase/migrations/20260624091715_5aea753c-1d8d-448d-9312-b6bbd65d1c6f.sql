@@ -1,0 +1,1 @@
+ALTER TABLE public.adaylar ADD COLUMN IF NOT EXISTS renk text;

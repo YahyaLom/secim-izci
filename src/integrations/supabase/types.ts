@@ -93,6 +93,7 @@ export type Database = {
           foto_url: string | null
           id: string
           ittifak_id: string | null
+          renk: string | null
           secim_turu: Database["public"]["Enums"]["secim_turu"]
           sira: number | null
         }
@@ -103,6 +104,7 @@ export type Database = {
           foto_url?: string | null
           id?: string
           ittifak_id?: string | null
+          renk?: string | null
           secim_turu?: Database["public"]["Enums"]["secim_turu"]
           sira?: number | null
         }
@@ -113,6 +115,7 @@ export type Database = {
           foto_url?: string | null
           id?: string
           ittifak_id?: string | null
+          renk?: string | null
           secim_turu?: Database["public"]["Enums"]["secim_turu"]
           sira?: number | null
         }
