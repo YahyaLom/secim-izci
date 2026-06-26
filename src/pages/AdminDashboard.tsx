@@ -19,7 +19,7 @@ import Kiyaslama from "@/pages/admin/Kiyaslama";
 
 interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; logo_url?: string | null; }
 interface PartiWithIttifak extends Parti { ittifak_id?: string | null; }
-interface Aday { id: string; ad: string; foto_url: string | null; ittifak_id: string | null; bagimsiz: boolean; sira: number | null; secim_turu: string; }
+interface Aday { id: string; ad: string; foto_url: string | null; ittifak_id: string | null; bagimsiz: boolean; sira: number | null; secim_turu: string; renk?: string | null; }
 interface Ittifak { id: string; ad: string; kisaltma: string | null; renk: string | null; }
 interface AdayOy { id: string; sandik_id: string; aday_id: string; oy_sayisi: number; secim_turu: SecimTuru; }
 interface Il { id: string; ad: string; }
@@ -132,7 +132,7 @@ const Ozet = ({ viewMode }: { viewMode: AppMode }) => {
             name: it?.kisaltma || a.ad,
             ad: a.ad,
             oy: v,
-            renk: it?.renk || "#3b82f6",
+            renk: a.renk || it?.renk || "#3b82f6",
             oran: total > 0 ? (v / total) * 100 : 0,
             foto_url: a.foto_url,
           };
