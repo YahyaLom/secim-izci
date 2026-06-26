@@ -160,7 +160,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
         id: a.id,
         ad: a.ad,
         kisaltma: it?.kisaltma || a.ad.split(" ").slice(-1)[0],
-        renk: it?.renk || "#3b82f6",
+        renk: a.renk || it?.renk || "#3b82f6",
         sira: a.sira ?? 0,
       };
     });
