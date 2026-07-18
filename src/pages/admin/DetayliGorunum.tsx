@@ -949,9 +949,16 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
               return activeRanking?.length ? (
                 activeRanking.map((r, idx) => (
                   (() => {
-                    const aday = getBelediyeAday(r.parti.id, activeScopeId);
+                    const cbAday = isGenel ? adaylar.find((a) => a.id === r.parti.id && a.secim_turu === "cumhurbaskanligi") : null;
+                    const aday = cbAday
+                      ? { ad: cbAday.ad, foto_url: cbAday.foto_url }
+                      : getBelediyeAday(r.parti.id, activeScopeId);
                     const partiFull = partiById[r.parti.id];
                     const partiLogo = (partiFull as any)?.logo_url as string | undefined;
+                    const ittifakLogo = cbAday?.ittifak_id
+                      ? (ittifaklar.find((x) => x.id === cbAday.ittifak_id) as any)?.logo_url as string | undefined
+                      : undefined;
+                    const overlayLogo = partiLogo || ittifakLogo;
                     return (
                       <div key={r.parti.id} className="space-y-1">
                         <div className="flex items-center gap-2 text-sm">
@@ -962,13 +969,15 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
                                 {aday.foto_url ? <AvatarImage src={aday.foto_url} alt={aday.ad} /> : null}
                                 <AvatarFallback className="text-[10px]">{aday.ad.split(" ").map((s) => s[0]).slice(0, 2).join("")}</AvatarFallback>
                               </Avatar>
-                              <div
-                                className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full border border-background overflow-hidden flex items-center justify-center text-white text-[7px] font-bold"
-                                style={{ backgroundColor: partiLogo ? "white" : (r.parti.renk || "#888") }}
-                                title={r.parti.ad}
-                              >
-                                {partiLogo ? <img src={partiLogo} alt="" className="w-full h-full object-contain" /> : (r.parti.kisaltma || r.parti.ad).slice(0, 2)}
-                              </div>
+                              {(!cbAday || overlayLogo) && (
+                                <div
+                                  className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full border border-background overflow-hidden flex items-center justify-center text-white text-[7px] font-bold"
+                                  style={{ backgroundColor: overlayLogo ? "white" : (r.parti.renk || "#888") }}
+                                  title={r.parti.ad}
+                                >
+                                  {overlayLogo ? <img src={overlayLogo} alt="" className="w-full h-full object-contain" /> : (r.parti.kisaltma || r.parti.ad).slice(0, 2)}
+                                </div>
+                              )}
                             </div>
                           ) : (
                             <span className="w-3 h-3 rounded shrink-0" style={{ backgroundColor: r.parti.renk || "#888" }} />
