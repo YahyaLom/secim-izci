@@ -92,6 +92,7 @@ export type Database = {
           created_at: string
           foto_url: string | null
           id: string
+          il_id: string | null
           ittifak_id: string | null
           renk: string | null
           secim_turu: Database["public"]["Enums"]["secim_turu"]
@@ -103,6 +104,7 @@ export type Database = {
           created_at?: string
           foto_url?: string | null
           id?: string
+          il_id?: string | null
           ittifak_id?: string | null
           renk?: string | null
           secim_turu?: Database["public"]["Enums"]["secim_turu"]
@@ -114,12 +116,20 @@ export type Database = {
           created_at?: string
           foto_url?: string | null
           id?: string
+          il_id?: string | null
           ittifak_id?: string | null
           renk?: string | null
           secim_turu?: Database["public"]["Enums"]["secim_turu"]
           sira?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "adaylar_il_id_fkey"
+            columns: ["il_id"]
+            isOneToOne: false
+            referencedRelation: "iller"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "adaylar_ittifak_id_fkey"
             columns: ["ittifak_id"]

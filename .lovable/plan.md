@@ -1,94 +1,69 @@
-## Amaç
+# Bağımsız Milletvekili Adayı Desteği
 
-Yerel seçim sistemine **nüfusa dayalı meclis üye sayısı hesaplama**, **kontenjanlı D'Hondt dağıtımı** ve **sonuç ekranında partilere göre meclis koltuk dağılımı** eklemek.
+Genel seçim (milletvekili) için bağımsız aday tanımlama, oy girişi ve kanuna uygun vekil hesabı ekleyeceğim.
 
-## 1. Veritabanı Değişiklikleri
+## Mevzuat (uygulanacak kural)
 
-### `iller` tablosu
-- `nufus INTEGER NOT NULL DEFAULT 0` — il toplam nüfusu (büyükşehirde gerekli değil ama tutulur).
+Bağımsız milletvekili adayları:
+- **%7 barajına tabi değildir.**
+- Kazanma eşiği: **il seçim çevresinde** aldığı oy ≥ (ilin geçerli oy toplamı / ilin çıkaracağı vekil sayısı). Bu "seçim çevresi barajı"dır.
+- Eşiği geçen bağımsız, kendi adına **1 koltuk** alır. İl bu koltuk düşüldükten sonra kalan sandalyeler için D'Hondt uygulanır (barajı geçen partiler/ittifak partileri arasında).
 
-### `ilceler` tablosu
-- `nufus INTEGER NOT NULL DEFAULT 0` — ilçe nüfusu (hesap için kritik).
+## 1. Veritabanı (migration)
 
-### `meclis_kapasite` (mevcut tablo)
-- Üç tür satır tutar: `meclis` (ilçe meclisi), `il_meclis` (il genel meclisi, büyükşehir olmayan), ve büyükşehir illeri için `il_meclis` (il_id dolu, ilçe_id null, otomatik hesaplanır).
-- Yeni kolon: `manuel BOOLEAN NOT NULL DEFAULT false` — manuel override işareti. Toplu hesaplama bu satırları atlar.
-- Yeni kolon: `kontenjan INTEGER NOT NULL DEFAULT 0` — ilçe meclisi için kontenjan sayısı (otomatik hesaplanır, manuel düzenlenebilir).
+- `adaylar.il_id UUID NULL REFERENCES iller(id)` — milletvekili adayının bağlı olduğu il. Cumhurbaşkanı adaylarında NULL kalır.
+- Mevcut `secim_turu` kolonu zaten var (default `cumhurbaskanligi`). Yeni bağımsız milletvekili adayları için `secim_turu='milletvekili'` + `bagimsiz=true` + `il_id=<il>` olacak.
+- Aday_oylari `secim_turu` kolonu zaten mevcut — ek şema gerekmiyor.
 
-### Nüfus verisi
-- TÜİK 2023 ADNKS verilerinden alınan il ve ilçe nüfusları toplu insert ile yüklenir. (Eksik ilçeler için varsayılan 0; superadmin sonradan düzenler.)
+## 2. Superadmin — Adaylar sayfası
 
-## 2. Hesaplama Kuralları (`src/lib/meclis.ts` — yeni dosya)
+`Adaylar.tsx` "Adaylar" sekmesi yeniden düzenlenir:
+- Üstte **seçim türü seçici** (Cumhurbaşkanlığı / Milletvekili Bağımsız).
+- Cumhurbaşkanı akışı korunur.
+- Milletvekili modunda:
+  - "Bağımsız" toggle otomatik açık ve kilitli.
+  - **İl seçici** zorunlu (dropdown).
+  - Foto, ad, renk (opsiyonel) alanları aynı.
+  - İttifak/destekleyen parti alanları gizlenir.
+- Liste, seçilen türe göre filtreli gösterilir; bağımsız milletvekili kartında il adı badge olarak.
 
-### `uyeSayisiNonBuyuksehir(nufus)` — ilçe + il genel meclisi toplam üye
+## 3. Oy girişi (müşahit + yönetici + superadmin)
 
-| Nüfus aralığı | Üye |
-|---|---|
-| ≤ 10.000 | 9 |
-| 10.001–20.000 | 11 |
-| 20.001–50.000 | 15 |
-| 50.001–100.000 | 25 |
-| 100.001–250.000 | 31 |
-| 250.001–500.000 | 37 |
-| 500.001–1.000.000 | 45 |
-| > 1.000.000 | 55 |
+`votablesForSandik("milletvekili", ...)`:
+- Mevcut parti kapsam listesine ek olarak, sandığın il_id'sine atanmış `bagimsiz=true, secim_turu='milletvekili'` adaylarını da ekler.
+- Adaylar `parti_oylari` yerine `aday_oylari(secim_turu='milletvekili')` ile kaydedilir.
 
-### `uyeSayisiBuyuksehirIlce(nufus)` — büyükşehir ilçe meclis üye
+`fetchOylarMap` ve `upsertOy`: milletvekili modunda hem parti_oylari hem aday_oylari birleşik döner/yazar. Bunu için:
+- `secimVeri.ts` içinde `fetchOylarMap` genişletilir: milletvekili türünde ek olarak aday_oylari da okunur, sonuç map'ine (aday.id → oy) eklenir.
+- `upsertOy` votable.kind'a bakar: parti ise parti_oylari, aday ise aday_oylari'na yazar.
 
-- ≤ 25.000 → 2
-- 25.001–50.000 → 3
-- 50.001–75.000 → 4
-- 75.001–100.000 → 5
-- \> 100.000 → 5 + her tam 100.000 için +1; küsur > 50.000 ise +1 daha
-  - Örn: 350.000 → 5 + 2 (ek 250k için) + 1 (50k küsur) = 8
+Müşahit UI'ında iki kez oy girişi (iki müşahit) mantığı votable.id anahtarıyla çalıştığı için değişiklik gerektirmez.
 
-### `kontenjanSayisi(uye)`
+## 4. Sonuç hesabı — `computeMilletvekiliDagilimi`
 
-| Üye | Kontenjan |
-|---|---|
-| 9, 11 | 1 |
-| 15 | 2 |
-| 25, 31 | 3 |
-| 37 | 4 |
-| 45 | 5 |
-| 55 | 6 |
+Fonksiyon imzasına bağımsız adaylar parametresi eklenir:
+- `bagimsizAdaylar: { id, ad, foto_url, renk, il_id, oy }[]`
+- İlin toplam geçerli oyu = partilerin oyu + bağımsızların oyu.
+- Seçim çevresi eşiği = toplamGeçerli / toplamSandalye.
+- Eşiği geçen bağımsız → 1 koltuk (birden fazla eşiği geçerse her biri 1).
+- Kalan koltuklar D'Hondt'a girer (bağımsızların oyları D'Hondt'a katılmaz).
 
-### `buyuksehirIlMeclisSayisi(ilceler)` — büyükşehirde il genel meclisi
-- Tüm ilçelerin `uyeSayisiBuyuksehirIlce` toplamı.
+Dönen `rows` listesine bağımsızlar da eklenir (`ittifak_id=null`, `barajaTakildi` yerine `secimCevresiBarajiGecemedi` durumu bilgi amaçlı).
 
-### D'Hondt + kontenjan (`hesaplaMeclisDagilimi(oylar, toplamUye, kontenjan)`)
-1. Geçerli oy toplamı al, %10 barajı altındaki partileri ele.
-2. Kontenjan > 0 ise birinci partiye kontenjan koltuklarını ver.
-3. Kalan koltukları D'Hondt ile dağıt (oyları 1,2,3…'e böl, en yüksek katsayılara sırayla koltuk).
-4. Parti → toplam koltuk (kontenjan + dhondt) döner.
+## 5. Görselleştirme
 
-## 3. Superadmin Arayüzü (`src/pages/superadmin/Cografya.tsx`)
+- `DetayliGorunum` milletvekili modu: bağımsızlar sıralama listesinde ayrı satır (foto + "Bağımsız" etiketi + renk).
+- Harita ili boyarken bağımsız kazandıysa: bağımsızın rengi kullanılır (partilerden fazla oy alırsa).
+- `ParlamentoChart`: bağımsız vekiller kendi renkleriyle ayrı grup olarak eklenir.
+- `AdminDashboard` özet ve `Kiyaslama` aynı hesaplamayı kullandığı için otomatik alır.
 
-- **İller tablosuna**: "Nüfus" kolonu (inline edit), büyükşehir toggle (mevcut).
-- **İlçeler tablosuna**: "Nüfus" kolonu (inline edit), "Otomatik üye" göstergesi, "Manuel üye sayısı" alanı (override).
-- **Üst aksiyon**: "Tüm Meclis Üye Sayılarını Nüfusa Göre Yeniden Hesapla" butonu — `manuel=false` olan tüm `meclis_kapasite` satırlarını günceller ve eksikleri oluşturur.
-- **Satır bazında**: ilçe satırında "Manuel düzenle" → kapasite ve kontenjan elle girilir, `manuel=true` işaretlenir; "Otomatiğe çevir" → `manuel=false`, anında yeniden hesaplanır.
+## 6. Doğrulama
 
-## 4. Sonuçlar Sayfası (`src/pages/admin/DetayliGorunum.tsx` veya yeni alt sekme)
+- Bir ile bağımsız aday ekle, oy gir, harita/liste/parlamento grafiğinde göründüğünü onayla.
+- Eşik altı bağımsız → 0 koltuk, oyu D'Hondt'a girmemeli.
+- Eşik üstü bağımsız → 1 koltuk, kalan koltuklar D'Hondt.
 
-Meclis (ilçe veya il) seçildiğinde:
-- Mevcut oy yüzdesi/sıralama listesinin altına **"Meclis Koltuk Dağılımı"** kartı eklenir.
-- Kart içeriği:
-  - Toplam üye, kontenjan (varsa), kalan koltuk bilgisi.
-  - %10 barajını aşan partiler tablosu: parti logosu, oy, koltuk (kontenjan + D'Hondt ayrı gösterimli).
-  - `ParlamentoChart` ile koltukların görsel dağılımı.
-- Büyükşehir illerde il_meclis koltukları toplamı ilçelerden gelen üyelerin toplamı olarak gösterilir; dağılım için tüm büyükşehir ilçelerin il_meclis oylarının toplamı kullanılır (kontenjan yok).
+## Teknik notlar
 
-## 5. Uygulama Sırası
-
-1. **Migration**: nüfus kolonları, `manuel` ve `kontenjan` kolonları.
-2. **Veri yükleme**: il ve ilçe nüfusları INSERT/UPDATE.
-3. **`src/lib/meclis.ts`**: hesap fonksiyonları + birim test örnekleri.
-4. **Superadmin Cografya**: nüfus düzenleme + toplu hesaplama butonu + manuel override.
-5. **DetayliGorunum**: koltuk dağılımı kartı ve görselleştirme.
-
-## Teknik Notlar
-
-- Nüfus verisi 81 il + ~970 ilçe; toplu seed için ayrı bir veri dosyası (`scripts/nufus-data.ts`) hazırlanır, migration `data` tool'u ile yüklenir.
-- `meclis_kapasite` zaten il_id/ilçe_id ve `secim_turu` kombinasyonu ile çalışıyor; UPSERT mantığı bozulmaz.
-- Büyükşehir illerinde `meclis` (ilçe meclisi) için kontenjan yok kuralı: kullanıcı sadece "büyükşehir olmayan ilde ilçe meclisinde kontenjan" demiş ama metinde "İlçe Belediye Meclisi" geneldir — kontenjan tüm ilçe belediye meclislerinde uygulanır, il genel meclisinde yoktur.
+- `secim_turu` filtresi `loadAdayDataset` sorgusunda tutulmaz; tüketiciler filtreleyecek.
+- `adaylar` tablosundaki `il_id` için index eklenir: `CREATE INDEX ON adaylar(il_id, secim_turu)`.

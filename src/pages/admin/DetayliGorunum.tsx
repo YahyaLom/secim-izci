@@ -14,7 +14,7 @@ import ParlamentoChart from "@/components/ParlamentoChart";
 import { hesaplaMeclisDagilimi, KoltukSonuc } from "@/lib/meclis";
 
 interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; ittifak_id?: string | null; }
-interface Aday { id: string; ad: string; foto_url: string | null; ittifak_id: string | null; bagimsiz: boolean; sira: number | null; secim_turu: string; kisaltma?: string | null; renk?: string | null; }
+interface Aday { id: string; ad: string; foto_url: string | null; ittifak_id: string | null; bagimsiz: boolean; sira: number | null; secim_turu: string; kisaltma?: string | null; renk?: string | null; il_id?: string | null; }
 interface Ittifak { id: string; ad: string; kisaltma: string | null; renk: string | null; secim_turu?: SecimTuru | null; }
 interface AdayOy { id: string; sandik_id: string; aday_id: string; oy_sayisi: number; secim_turu: SecimTuru; }
 interface Il { id: string; ad: string; milletvekili_sayisi?: number | null; buyuksehir?: boolean | null; nufus?: number | null; }
@@ -195,8 +195,20 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
         });
       }
     });
+    // Bağımsız milletvekili adayları → pseudo parti girdisi
+    adaylar
+      .filter((a) => a.secim_turu === "milletvekili" && a.bagimsiz)
+      .forEach((a) => {
+        out.push({
+          id: `bagimsiz:${a.id}`,
+          ad: a.ad,
+          kisaltma: "BĞ",
+          renk: a.renk || "#6b7280",
+          sira: 999,
+        });
+      });
     return out;
-  }, [partilerForSecim, ittifaklarOfSecim]);
+  }, [partilerForSecim, ittifaklarOfSecim, adaylar]);
   const milletvekiliPseudoById = useMemo(
     () => Object.fromEntries(milletvekiliPseudoPartiler.map((p) => [p.id, p])),
     [milletvekiliPseudoPartiler],
@@ -213,7 +225,15 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
         .filter((o) => o.secim_turu === secim)
         .map((o) => ({ id: o.id, sandik_id: o.sandik_id, parti_id: o.aday_id, oy_sayisi: o.oy_sayisi, secim_turu: o.secim_turu })) as Oy[];
     }
-    return oylar.filter((o) => o.secim_turu === secim);
+    const base = oylar.filter((o) => o.secim_turu === secim);
+    if (isMilletvekili) {
+      // Bağımsız milletvekili aday oylarını da dahil et (parti_id = aday.id)
+      const bagimsizOylar = adayOylari
+        .filter((o) => o.secim_turu === "milletvekili")
+        .map((o) => ({ id: o.id, sandik_id: o.sandik_id, parti_id: o.aday_id, oy_sayisi: o.oy_sayisi, secim_turu: o.secim_turu })) as Oy[];
+      return [...base, ...bagimsizOylar];
+    }
+    return base;
   }, [oylar, adayOylari, secim, isGenel]);
   const sonuclarBySecim = useMemo(() => sonuclar.filter((s) => s.secim_turu === secim), [sonuclar, secim]);
 
@@ -224,11 +244,15 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       if (!sandikIds.has(o.sandik_id)) return;
       let key = o.parti_id;
       if (isMilletvekili) {
-        // parti_id → ittifak veya parti pseudo-id
+        // parti_id → ittifak / parti / bağımsız aday pseudo-id
         const p = partiById[o.parti_id];
-        if (!p) return;
-        const itId = partiIttifakById[p.id];
-        key = itId ? `ittifak:${itId}` : `parti:${p.id}`;
+        if (p) {
+          const itId = partiIttifakById[p.id];
+          key = itId ? `ittifak:${itId}` : `parti:${p.id}`;
+        } else {
+          // Bağımsız aday (adaylar tablosundaki id)
+          key = `bagimsiz:${o.parti_id}`;
+        }
       }
       sums[key] = (sums[key] || 0) + (o.oy_sayisi || 0);
       toplamGecerli += o.oy_sayisi || 0;

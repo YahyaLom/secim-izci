@@ -214,7 +214,7 @@ const SandikDuzenle = ({ sandiklar, partiler, kapsam, adaylar, ittifaklar, adayP
     }
     for (const p of votables) {
       const v = f.oylar[p.id] ?? 0;
-      const { error } = await upsertOy(sandik.id, step, p.id, v);
+      const { error } = await upsertOy(sandik.id, step, p.id, v, p.kind);
       if (error) { setBusy(false); return toast.error(error.message); }
     }
     setBusy(false);

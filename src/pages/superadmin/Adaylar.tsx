@@ -30,8 +30,10 @@ interface Aday {
   sira: number | null;
   secim_turu: string;
   renk: string | null;
+  il_id?: string | null;
 }
 interface AdayParti { id: string; aday_id: string; parti_id: string; }
+interface Il { id: string; ad: string; }
 
 const MAX_FOTO_BYTES = 1024 * 1024; // 1 MB
 
@@ -42,20 +44,23 @@ const Adaylar = () => {
   const [partiler, setPartiler] = useState<Parti[]>([]);
   const [adayPartileri, setAdayPartileri] = useState<AdayParti[]>([]);
   const [ittifakPartileri, setIttifakPartileri] = useState<IttifakParti[]>([]);
+  const [iller, setIller] = useState<Il[]>([]);
 
   const load = async () => {
-    const [{ data: a }, { data: i }, { data: p }, { data: ap }, { data: ip }] = await Promise.all([
+    const [{ data: a }, { data: i }, { data: p }, { data: ap }, { data: ip }, { data: il }] = await Promise.all([
       supabase.from("adaylar").select("*").order("sira"),
       supabase.from("ittifaklar").select("*").order("ad"),
       supabase.from("partiler").select("id,ad,kisaltma,renk,logo_url").order("sira"),
       supabase.from("aday_partileri").select("*"),
       supabase.from("ittifak_partileri" as any).select("*"),
+      supabase.from("iller").select("id, ad").order("ad"),
     ]);
     setAdaylar((a ?? []) as any);
     setIttifaklar((i ?? []) as any);
     setPartiler((p ?? []) as any);
     setAdayPartileri((ap ?? []) as any);
     setIttifakPartileri((ip ?? []) as any);
+    setIller((il ?? []) as any);
   };
   useEffect(() => { load(); }, []);
 
@@ -78,6 +83,7 @@ const Adaylar = () => {
             ittifaklar={ittifaklar}
             partiler={partiler}
             adayPartileri={adayPartileri}
+            iller={iller}
             reload={load}
           />
         </TabsContent>
@@ -93,13 +99,15 @@ const Adaylar = () => {
 };
 
 // =================== ADAY LİSTESİ ===================
-const AdayListesi = ({ adaylar, ittifaklar, partiler, adayPartileri, reload }: {
+const AdayListesi = ({ adaylar, ittifaklar, partiler, adayPartileri, iller, reload }: {
   adaylar: Aday[];
   ittifaklar: Ittifak[];
   partiler: Parti[];
   adayPartileri: AdayParti[];
+  iller: Il[];
   reload: () => void;
 }) => {
+  const [aktifTur, setAktifTur] = useState<"cumhurbaskanligi" | "milletvekili">("cumhurbaskanligi");
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Aday | null>(null);
   const [form, setForm] = useState({
@@ -110,19 +118,28 @@ const AdayListesi = ({ adaylar, ittifaklar, partiler, adayPartileri, reload }: {
     sira: 0,
     renk: null as string | null,
     parti_ids: new Set<string>(),
+    secim_turu: "cumhurbaskanligi" as "cumhurbaskanligi" | "milletvekili",
+    il_id: null as string | null,
   });
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const partiMap = useMemo(() => new Map(partiler.map((p) => [p.id, p])), [partiler]);
   const ittifakMap = useMemo(() => new Map(ittifaklar.map((i) => [i.id, i])), [ittifaklar]);
+  const ilMap = useMemo(() => new Map(iller.map((i) => [i.id, i])), [iller]);
 
   const adayPartiIds = (aday_id: string) =>
     adayPartileri.filter((ap) => ap.aday_id === aday_id).map((ap) => ap.parti_id);
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ ad: "", foto_url: null, ittifak_id: null, bagimsiz: false, sira: adaylar.length, renk: null, parti_ids: new Set() });
+    const isMv = aktifTur === "milletvekili";
+    setForm({
+      ad: "", foto_url: null, ittifak_id: null,
+      bagimsiz: isMv, // milletvekili modunda otomatik bağımsız
+      sira: adaylar.length, renk: null, parti_ids: new Set(),
+      secim_turu: aktifTur, il_id: null,
+    });
     setOpen(true);
   };
 
@@ -136,6 +153,8 @@ const AdayListesi = ({ adaylar, ittifaklar, partiler, adayPartileri, reload }: {
       sira: a.sira ?? 0,
       renk: a.renk ?? null,
       parti_ids: new Set(adayPartiIds(a.id)),
+      secim_turu: (a.secim_turu === "milletvekili" ? "milletvekili" : "cumhurbaskanligi"),
+      il_id: a.il_id ?? null,
     });
     setOpen(true);
   };
@@ -167,6 +186,7 @@ const AdayListesi = ({ adaylar, ittifaklar, partiler, adayPartileri, reload }: {
 
   const save = async () => {
     if (!form.ad.trim()) return toast.error("Aday adı zorunlu");
+    if (form.secim_turu === "milletvekili" && !form.il_id) return toast.error("Milletvekili bağımsız adayı için il seçin");
     const payload: any = {
       ad: form.ad,
       foto_url: form.foto_url,
@@ -174,7 +194,8 @@ const AdayListesi = ({ adaylar, ittifaklar, partiler, adayPartileri, reload }: {
       bagimsiz: form.bagimsiz,
       sira: form.sira,
       renk: form.renk,
-      secim_turu: "cumhurbaskanligi",
+      secim_turu: form.secim_turu,
+      il_id: form.secim_turu === "milletvekili" ? form.il_id : null,
     };
     let aday_id = editing?.id;
     if (editing) {
@@ -210,7 +231,19 @@ const AdayListesi = ({ adaylar, ittifaklar, partiler, adayPartileri, reload }: {
 
   return (
     <div className="space-y-3">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="inline-flex rounded-md border p-0.5 bg-muted/40">
+          <button
+            type="button"
+            className={`px-3 py-1 text-xs rounded ${aktifTur === "cumhurbaskanligi" ? "bg-background shadow-sm font-medium" : "text-muted-foreground"}`}
+            onClick={() => setAktifTur("cumhurbaskanligi")}
+          >Cumhurbaşkanlığı</button>
+          <button
+            type="button"
+            className={`px-3 py-1 text-xs rounded ${aktifTur === "milletvekili" ? "bg-background shadow-sm font-medium" : "text-muted-foreground"}`}
+            onClick={() => setAktifTur("milletvekili")}
+          >Milletvekili (Bağımsız)</button>
+        </div>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
             <Button onClick={openCreate}><Plus className="w-4 h-4 mr-1" /> Aday Ekle</Button>
@@ -240,6 +273,45 @@ const AdayListesi = ({ adaylar, ittifaklar, partiler, adayPartileri, reload }: {
               <div><Label>Sıra</Label><Input type="number" value={form.sira} onChange={(e) => setForm({ ...form, sira: parseInt(e.target.value) || 0 })} /></div>
 
               <div>
+                <Label>Seçim Türü</Label>
+                <select
+                  className="w-full h-10 px-3 rounded-md border bg-background text-sm"
+                  value={form.secim_turu}
+                  onChange={(e) => {
+                    const v = e.target.value as "cumhurbaskanligi" | "milletvekili";
+                    setForm({
+                      ...form,
+                      secim_turu: v,
+                      bagimsiz: v === "milletvekili" ? true : form.bagimsiz,
+                      ittifak_id: v === "milletvekili" ? null : form.ittifak_id,
+                      parti_ids: v === "milletvekili" ? new Set() : form.parti_ids,
+                      il_id: v === "milletvekili" ? form.il_id : null,
+                    });
+                  }}
+                >
+                  <option value="cumhurbaskanligi">Cumhurbaşkanlığı</option>
+                  <option value="milletvekili">Milletvekili (Bağımsız)</option>
+                </select>
+              </div>
+
+              {form.secim_turu === "milletvekili" && (
+                <div>
+                  <Label>İl (zorunlu)</Label>
+                  <select
+                    className="w-full h-10 px-3 rounded-md border bg-background text-sm"
+                    value={form.il_id ?? ""}
+                    onChange={(e) => setForm({ ...form, il_id: e.target.value || null })}
+                  >
+                    <option value="">— İl seçin —</option>
+                    {iller.map((i) => <option key={i.id} value={i.id}>{i.ad}</option>)}
+                  </select>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Bağımsız milletvekili adayları il seçim çevresinde yarışır; %7 barajına tabi değildir.
+                  </p>
+                </div>
+              )}
+
+              <div>
                 <Label>Aday Rengi (opsiyonel)</Label>
                 <p className="text-xs text-muted-foreground mb-1">
                   Atanırsa sonuçlarda bu renk kullanılır. Boş bırakılırsa ittifak/parti rengi uygulanır.
@@ -264,12 +336,14 @@ const AdayListesi = ({ adaylar, ittifaklar, partiler, adayPartileri, reload }: {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between p-3 rounded-lg border bg-muted/40">
-                <Label htmlFor="bagimsiz" className="cursor-pointer">Bağımsız Aday</Label>
-                <Switch id="bagimsiz" checked={form.bagimsiz} onCheckedChange={(v) => setForm({ ...form, bagimsiz: v, ittifak_id: v ? null : form.ittifak_id, parti_ids: v ? new Set() : form.parti_ids })} />
-              </div>
+              {form.secim_turu === "cumhurbaskanligi" && (
+                <div className="flex items-center justify-between p-3 rounded-lg border bg-muted/40">
+                  <Label htmlFor="bagimsiz" className="cursor-pointer">Bağımsız Aday</Label>
+                  <Switch id="bagimsiz" checked={form.bagimsiz} onCheckedChange={(v) => setForm({ ...form, bagimsiz: v, ittifak_id: v ? null : form.ittifak_id, parti_ids: v ? new Set() : form.parti_ids })} />
+                </div>
+              )}
 
-              {!form.bagimsiz && (
+              {form.secim_turu === "cumhurbaskanligi" && !form.bagimsiz && (
                 <>
                   <div>
                     <Label>İttifak (opsiyonel)</Label>
@@ -306,13 +380,16 @@ const AdayListesi = ({ adaylar, ittifaklar, partiler, adayPartileri, reload }: {
         </Dialog>
       </div>
 
-      {adaylar.length === 0 ? (
-        <Card><CardContent className="py-10 text-center text-muted-foreground">Henüz aday eklenmedi.</CardContent></Card>
+      {adaylar.filter((a) => a.secim_turu === aktifTur).length === 0 ? (
+        <Card><CardContent className="py-10 text-center text-muted-foreground">
+          {aktifTur === "milletvekili" ? "Bu türde bağımsız aday eklenmedi." : "Henüz aday eklenmedi."}
+        </CardContent></Card>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
-          {adaylar.map((a) => {
+          {adaylar.filter((a) => (a.secim_turu === aktifTur)).map((a) => {
             const partis = adayPartiIds(a.id).map((pid) => partiMap.get(pid)).filter(Boolean) as Parti[];
             const ittifak = a.ittifak_id ? ittifakMap.get(a.ittifak_id) : null;
+            const il = a.il_id ? ilMap.get(a.il_id) : null;
             return (
               <Card key={a.id}>
                 <CardHeader className="flex flex-row items-start justify-between pb-2 gap-2">
@@ -326,6 +403,7 @@ const AdayListesi = ({ adaylar, ittifaklar, partiler, adayPartileri, reload }: {
                       <div className="flex flex-wrap gap-1 mt-1">
                         {a.bagimsiz && <Badge variant="outline" className="text-[10px]">Bağımsız</Badge>}
                         {ittifak && <Badge className="text-[10px]" style={{ backgroundColor: ittifak.renk ?? undefined }}>{ittifak.ad}</Badge>}
+                        {il && <Badge variant="secondary" className="text-[10px]">{il.ad}</Badge>}
                         {a.renk && (
                           <Badge variant="outline" className="text-[10px] gap-1">
                             <span className="w-2 h-2 rounded-full" style={{ backgroundColor: a.renk }} />
