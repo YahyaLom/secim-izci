@@ -499,6 +499,12 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
   } | null>(() => {
     if (!isMilletvekili) return null;
 
+    // Türkiye geneli parti oyları — baraj kontrolü ülke geneli üzerinden yapılır.
+    const ulkeSumsByParti: Record<string, number> = {};
+    oylarBySecim.forEach((o) => {
+      ulkeSumsByParti[o.parti_id] = (ulkeSumsByParti[o.parti_id] || 0) + (o.oy_sayisi || 0);
+    });
+
     const hesaplaIl = (ilId: string): VekilDagilimRow[] => {
       const ids = ilSandikIds[ilId] ?? new Set<string>();
       const sumsByParti: Record<string, number> = {};
@@ -513,6 +519,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
         ittifaklarOfSecim,
         sumsByParti,
         sandalye,
+        ulkeSumsByParti,
       );
       return rows;
     };
