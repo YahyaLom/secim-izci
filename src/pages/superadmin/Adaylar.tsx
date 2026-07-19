@@ -273,6 +273,45 @@ const AdayListesi = ({ adaylar, ittifaklar, partiler, adayPartileri, iller, relo
               <div><Label>Sıra</Label><Input type="number" value={form.sira} onChange={(e) => setForm({ ...form, sira: parseInt(e.target.value) || 0 })} /></div>
 
               <div>
+                <Label>Seçim Türü</Label>
+                <select
+                  className="w-full h-10 px-3 rounded-md border bg-background text-sm"
+                  value={form.secim_turu}
+                  onChange={(e) => {
+                    const v = e.target.value as "cumhurbaskanligi" | "milletvekili";
+                    setForm({
+                      ...form,
+                      secim_turu: v,
+                      bagimsiz: v === "milletvekili" ? true : form.bagimsiz,
+                      ittifak_id: v === "milletvekili" ? null : form.ittifak_id,
+                      parti_ids: v === "milletvekili" ? new Set() : form.parti_ids,
+                      il_id: v === "milletvekili" ? form.il_id : null,
+                    });
+                  }}
+                >
+                  <option value="cumhurbaskanligi">Cumhurbaşkanlığı</option>
+                  <option value="milletvekili">Milletvekili (Bağımsız)</option>
+                </select>
+              </div>
+
+              {form.secim_turu === "milletvekili" && (
+                <div>
+                  <Label>İl (zorunlu)</Label>
+                  <select
+                    className="w-full h-10 px-3 rounded-md border bg-background text-sm"
+                    value={form.il_id ?? ""}
+                    onChange={(e) => setForm({ ...form, il_id: e.target.value || null })}
+                  >
+                    <option value="">— İl seçin —</option>
+                    {iller.map((i) => <option key={i.id} value={i.id}>{i.ad}</option>)}
+                  </select>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Bağımsız milletvekili adayları il seçim çevresinde yarışır; %7 barajına tabi değildir.
+                  </p>
+                </div>
+              )}
+
+              <div>
                 <Label>Aday Rengi (opsiyonel)</Label>
                 <p className="text-xs text-muted-foreground mb-1">
                   Atanırsa sonuçlarda bu renk kullanılır. Boş bırakılırsa ittifak/parti rengi uygulanır.
@@ -297,12 +336,14 @@ const AdayListesi = ({ adaylar, ittifaklar, partiler, adayPartileri, iller, relo
                 </div>
               </div>
 
-              <div className="flex items-center justify-between p-3 rounded-lg border bg-muted/40">
-                <Label htmlFor="bagimsiz" className="cursor-pointer">Bağımsız Aday</Label>
-                <Switch id="bagimsiz" checked={form.bagimsiz} onCheckedChange={(v) => setForm({ ...form, bagimsiz: v, ittifak_id: v ? null : form.ittifak_id, parti_ids: v ? new Set() : form.parti_ids })} />
-              </div>
+              {form.secim_turu === "cumhurbaskanligi" && (
+                <div className="flex items-center justify-between p-3 rounded-lg border bg-muted/40">
+                  <Label htmlFor="bagimsiz" className="cursor-pointer">Bağımsız Aday</Label>
+                  <Switch id="bagimsiz" checked={form.bagimsiz} onCheckedChange={(v) => setForm({ ...form, bagimsiz: v, ittifak_id: v ? null : form.ittifak_id, parti_ids: v ? new Set() : form.parti_ids })} />
+                </div>
+              )}
 
-              {!form.bagimsiz && (
+              {form.secim_turu === "cumhurbaskanligi" && !form.bagimsiz && (
                 <>
                   <div>
                     <Label>İttifak (opsiyonel)</Label>
@@ -343,9 +384,10 @@ const AdayListesi = ({ adaylar, ittifaklar, partiler, adayPartileri, iller, relo
         <Card><CardContent className="py-10 text-center text-muted-foreground">Henüz aday eklenmedi.</CardContent></Card>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
-          {adaylar.map((a) => {
+          {adaylar.filter((a) => (a.secim_turu === aktifTur)).map((a) => {
             const partis = adayPartiIds(a.id).map((pid) => partiMap.get(pid)).filter(Boolean) as Parti[];
             const ittifak = a.ittifak_id ? ittifakMap.get(a.ittifak_id) : null;
+            const il = a.il_id ? ilMap.get(a.il_id) : null;
             return (
               <Card key={a.id}>
                 <CardHeader className="flex flex-row items-start justify-between pb-2 gap-2">
@@ -359,6 +401,7 @@ const AdayListesi = ({ adaylar, ittifaklar, partiler, adayPartileri, iller, relo
                       <div className="flex flex-wrap gap-1 mt-1">
                         {a.bagimsiz && <Badge variant="outline" className="text-[10px]">Bağımsız</Badge>}
                         {ittifak && <Badge className="text-[10px]" style={{ backgroundColor: ittifak.renk ?? undefined }}>{ittifak.ad}</Badge>}
+                        {il && <Badge variant="secondary" className="text-[10px]">{il.ad}</Badge>}
                         {a.renk && (
                           <Badge variant="outline" className="text-[10px] gap-1">
                             <span className="w-2 h-2 rounded-full" style={{ backgroundColor: a.renk }} />
