@@ -160,7 +160,7 @@ const MusahitPanel = () => {
     }
     for (const p of votables) {
       const v = f.oylar[p.id] ?? 0;
-      const { error } = await upsertOy(selSandik.id, aktifTur, p.id, v);
+      const { error } = await upsertOy(selSandik.id, aktifTur, p.id, v, p.kind);
       if (error) { setBusy(false); return toast.error(error.message); }
     }
     setBusy(false);
