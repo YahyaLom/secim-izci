@@ -26,6 +26,8 @@ export interface Aday {
   id: string; ad: string; foto_url: string | null; ittifak_id: string | null;
   bagimsiz: boolean; sira: number | null; secim_turu: string;
   renk?: string | null;
+  /** Milletvekili bağımsız adayları için bağlı olduğu il */
+  il_id?: string | null;
 }
 export interface Ittifak { id: string; ad: string; kisaltma: string | null; renk: string | null; }
 export interface AdayPartiLink { aday_id: string; parti_id: string; }
@@ -86,6 +88,17 @@ export const votablesForSandik = (
       .sort((a, b) => (a.sira ?? 0) - (b.sira ?? 0))
       .map((a) => adayToVotable(a, ctx.ittifaklar, ctx.partiler, ctx.adayPartileri));
   }
+  if (tur === "milletvekili") {
+    const partiVotables = partilerForSandik(ctx.partiler, ctx.kapsam, tur, ctx.il_id, ctx.ilce_id).map(partiToVotable);
+    // Bağımsız milletvekili adayları: bu ile atanmış olanlar
+    const bagimsizAdaylar = ctx.il_id
+      ? ctx.adaylar
+          .filter((a) => a.secim_turu === "milletvekili" && a.bagimsiz && a.il_id === ctx.il_id)
+          .sort((a, b) => (a.sira ?? 0) - (b.sira ?? 0))
+          .map((a) => adayToVotable(a, ctx.ittifaklar, ctx.partiler, ctx.adayPartileri))
+      : [];
+    return [...partiVotables, ...bagimsizAdaylar];
+  }
   return partilerForSandik(ctx.partiler, ctx.kapsam, tur, ctx.il_id, ctx.ilce_id).map(partiToVotable);
 };
 
@@ -100,11 +113,18 @@ export const fetchOylarMap = async (sandik_id: string, tur: SecimTuru): Promise<
   if (tur === "cumhurbaskanligi") {
     const { data } = await supabase.from("aday_oylari").select("aday_id, oy_sayisi").eq("sandik_id", sandik_id);
     (data ?? []).forEach((r: any) => { out[r.aday_id] = r.oy_sayisi; });
-  } else {
-    const { data } = await supabase
-      .from("parti_oylari").select("parti_id, oy_sayisi")
-      .eq("sandik_id", sandik_id).eq("secim_turu", tur);
-    (data ?? []).forEach((r: any) => { out[r.parti_id] = r.oy_sayisi; });
+    return out;
+  }
+  const { data } = await supabase
+    .from("parti_oylari").select("parti_id, oy_sayisi")
+    .eq("sandik_id", sandik_id).eq("secim_turu", tur);
+  (data ?? []).forEach((r: any) => { out[r.parti_id] = r.oy_sayisi; });
+  // Milletvekili: bağımsız aday oyları da aynı map'e girsin (aday.id anahtar)
+  if (tur === "milletvekili") {
+    const { data: aoy } = await supabase
+      .from("aday_oylari").select("aday_id, oy_sayisi")
+      .eq("sandik_id", sandik_id).eq("secim_turu", "milletvekili" as any);
+    (aoy ?? []).forEach((r: any) => { out[r.aday_id] = r.oy_sayisi; });
   }
   return out;
 };
@@ -115,14 +135,15 @@ export const upsertOy = async (
   tur: SecimTuru,
   votable_id: string,
   oy_sayisi: number,
+  kind: "parti" | "aday" = "parti",
 ) => {
-  if (tur === "cumhurbaskanligi") {
+  if (tur === "cumhurbaskanligi" || kind === "aday") {
     const { data: ex } = await supabase
       .from("aday_oylari").select("id")
-      .eq("sandik_id", sandik_id).eq("aday_id", votable_id).maybeSingle();
+      .eq("sandik_id", sandik_id).eq("aday_id", votable_id).eq("secim_turu", tur as any).maybeSingle();
     if (ex) return supabase.from("aday_oylari").update({ oy_sayisi }).eq("id", ex.id);
     return supabase.from("aday_oylari").insert({
-      sandik_id, aday_id: votable_id, oy_sayisi, secim_turu: "cumhurbaskanligi" as any,
+      sandik_id, aday_id: votable_id, oy_sayisi, secim_turu: tur as any,
     });
   }
   const { data: ex } = await supabase
