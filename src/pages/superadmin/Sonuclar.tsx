@@ -262,6 +262,13 @@ const SandikDuzenle = () => {
           adayD.adaylar.filter((a) => a.secim_turu === "cumhurbaskanligi").forEach((a) => { oy[a.id] = 0; });
         } else {
           (pa ?? []).forEach((p: any) => { oy[p.id] = 0; });
+          if (t.value === "milletvekili") {
+            // Bağımsız milletvekili adayları: bu ile atanmış olanlar
+            const ilId = ilceRow?.il_id ?? null;
+            adayD.adaylar
+              .filter((a: any) => a.secim_turu === "milletvekili" && a.bagimsiz && a.il_id === ilId)
+              .forEach((a: any) => { oy[a.id] = 0; });
+          }
         }
         const son = (sons ?? []).find((x: any) => x.secim_turu === t.value);
         if (son) { next[t.value].sonucId = son.id; next[t.value].kullanilan_oy = son.kullanilan_oy; next[t.value].gecersiz_oy = son.gecersiz_oy; }
@@ -269,6 +276,9 @@ const SandikDuzenle = () => {
           (aoy ?? []).forEach((x: any) => { oy[x.aday_id] = x.oy_sayisi; });
         } else {
           (ovs ?? []).filter((x: any) => x.secim_turu === t.value).forEach((x: any) => { oy[x.parti_id] = x.oy_sayisi; });
+          if (t.value === "milletvekili") {
+            (aoy ?? []).filter((x: any) => x.secim_turu === "milletvekili").forEach((x: any) => { oy[x.aday_id] = x.oy_sayisi; });
+          }
         }
         next[t.value].oylar = oy;
       }
@@ -277,8 +287,8 @@ const SandikDuzenle = () => {
   }, [id]);
 
   const aktifVotables = useMemo<VotableItem[]>(() => {
-    if (step === "cumhurbaskanligi") {
-      return votablesForSandik("cumhurbaskanligi", {
+    if (step === "cumhurbaskanligi" || step === "milletvekili") {
+      return votablesForSandik(step, {
         partiler: partiler.map((p) => ({ ...p, logo_url: p.logo_url ?? null })),
         kapsam,
         adaylar: adayDs.adaylar, ittifaklar: adayDs.ittifaklar, adayPartileri: adayDs.adayPartileri,
@@ -319,7 +329,7 @@ const SandikDuzenle = () => {
     }
     for (const p of aktifVotables) {
       const v = f.oylar[p.id] ?? 0;
-      await upsertOy(sandik.id, step, p.id, v);
+      await upsertOy(sandik.id, step, p.id, v, p.kind);
     }
     setBusy(false);
     toast.success(`${secimKisa(step)} kaydedildi`);
