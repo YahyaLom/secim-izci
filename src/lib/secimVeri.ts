@@ -335,29 +335,38 @@ export const computeMilletvekiliDagilimi = (
   ittifaklar: { id: string; ad: string; kisaltma: string | null; renk: string | null }[],
   oySumsByParti: Record<string, number>,
   toplamSandalye: number,
+  /**
+   * Baraj kontrolü için kullanılacak oy tabanı. Milletvekili barajı ÜLKE GENELİ üzerinden
+   * hesaplandığı için, il bazlı hesap yapılırken buraya Türkiye geneli oylar geçilmelidir.
+   * Verilmezse `oySumsByParti` kullanılır (geri uyumluluk).
+   */
+  barajOylari?: Record<string, number>,
 ): { rows: VekilDagilimRow[]; toplamGecerli: number; barajYuzde: number } => {
   const toplamGecerli = Object.values(oySumsByParti).reduce((a, b) => a + b, 0);
   const ittifakById = Object.fromEntries(ittifaklar.map((i) => [i.id, i]));
-  const barajEsigi = (toplamGecerli * ITTIFAK_BARAJ_YUZDE) / 100;
+  // Baraj tabanı: verilmişse ülke geneli, verilmemişse yerel toplam.
+  const barajTaban = barajOylari ?? oySumsByParti;
+  const barajToplamGecerli = Object.values(barajTaban).reduce((a, b) => a + b, 0);
+  const barajEsigi = (barajToplamGecerli * ITTIFAK_BARAJ_YUZDE) / 100;
 
-  // İttifak bazlı toplam oy
+  // İttifak bazlı toplam oy — hem baraj için (ülke geneli) hem gösterim için (yerel)
+  const ittifakBarajToplam: Record<string, number> = {};
   const ittifakToplam: Record<string, number> = {};
   partiler.forEach((p) => {
-    const oy = oySumsByParti[p.id] || 0;
     if (p.ittifak_id) {
-      ittifakToplam[p.ittifak_id] = (ittifakToplam[p.ittifak_id] || 0) + oy;
+      ittifakBarajToplam[p.ittifak_id] = (ittifakBarajToplam[p.ittifak_id] || 0) + (barajTaban[p.id] || 0);
+      ittifakToplam[p.ittifak_id] = (ittifakToplam[p.ittifak_id] || 0) + (oySumsByParti[p.id] || 0);
     }
   });
 
   // Hangi partiler barajı geçti?
   const partiBarajGecti = (p: { id: string; ittifak_id?: string | null }): boolean => {
-    const oy = oySumsByParti[p.id] || 0;
-    if (oy <= 0) return false;
+    const oyBaraj = barajTaban[p.id] || 0;
     if (p.ittifak_id) {
-      const it = ittifakToplam[p.ittifak_id] || 0;
+      const it = ittifakBarajToplam[p.ittifak_id] || 0;
       return it >= barajEsigi;
     }
-    return oy >= barajEsigi;
+    return oyBaraj >= barajEsigi;
   };
 
   // D'Hondt'a sokulacak oylar (sadece barajı geçenler)
