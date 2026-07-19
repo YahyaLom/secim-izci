@@ -380,8 +380,10 @@ const AdayListesi = ({ adaylar, ittifaklar, partiler, adayPartileri, iller, relo
         </Dialog>
       </div>
 
-      {adaylar.length === 0 ? (
-        <Card><CardContent className="py-10 text-center text-muted-foreground">Henüz aday eklenmedi.</CardContent></Card>
+      {adaylar.filter((a) => a.secim_turu === aktifTur).length === 0 ? (
+        <Card><CardContent className="py-10 text-center text-muted-foreground">
+          {aktifTur === "milletvekili" ? "Bu türde bağımsız aday eklenmedi." : "Henüz aday eklenmedi."}
+        </CardContent></Card>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           {adaylar.filter((a) => (a.secim_turu === aktifTur)).map((a) => {
