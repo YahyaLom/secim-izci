@@ -132,6 +132,7 @@ const SandikDuzenle = ({ sandiklar, partiler, kapsam, adaylar, ittifaklar, adayP
   adaylar: Aday[]; ittifaklar: Ittifak[]; adayPartileri: AdayPartiLink[];
   aktifTurler: { value: SecimTuru; label: string; kisa: string }[];
   reload: () => void; currentUserId: string;
+  ilceBolgeMap?: Record<string, string>;
 }) => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -176,6 +177,7 @@ const SandikDuzenle = ({ sandiklar, partiler, kapsam, adaylar, ittifaklar, adayP
     return votablesForSandik(step, {
       partiler, kapsam, adaylar, ittifaklar, adayPartileri,
       il_id: sandik.il_id, ilce_id: sandik.ilce_id,
+      bolge_id: (arguments as any)?.[0]?.ilceBolgeMap?.[sandik.ilce_id] ?? null,
     });
   }, [partiler, kapsam, adaylar, ittifaklar, adayPartileri, step, sandik]);
 
