@@ -514,3 +514,97 @@ const Cografya = () => {
   );
 };
 export default Cografya;
+
+// -----------------------------------------------------------------------------
+// BolgeDialog: Seçim çevresi (bölge) vekil sayısı ve ilçe atamalarını yönetir.
+// -----------------------------------------------------------------------------
+const BolgeDialog = ({ il, bolgeler, ilceBolge, onClose, reload }: {
+  il: Il | null;
+  bolgeler: Bolge[];
+  ilceBolge: IlceBolge[];
+  onClose: () => void;
+  reload: () => void;
+}) => {
+  const [ilceler, setIlceler] = useState<Ilce[]>([]);
+  const [localVekil, setLocalVekil] = useState<Record<string, number>>({});
+  const [localAtama, setLocalAtama] = useState<Record<string, string>>({}); // ilce_id -> bolge_id
+
+  useEffect(() => {
+    if (!il) return;
+    (async () => {
+      const { data } = await supabase.from("ilceler").select("*").eq("il_id", il.id).order("ad");
+      setIlceler((data ?? []) as any);
+    })();
+    setLocalVekil(Object.fromEntries(bolgeler.map((b) => [b.id, b.vekil_sayisi])));
+    setLocalAtama(Object.fromEntries(ilceBolge.map((r) => [r.ilce_id, r.bolge_id])));
+  }, [il, bolgeler, ilceBolge]);
+
+  const save = async () => {
+    if (!il) return;
+    for (const b of bolgeler) {
+      await supabase.from("secim_bolgeleri" as any).update({ vekil_sayisi: localVekil[b.id] ?? 0 }).eq("id", b.id);
+    }
+    for (const ilce of ilceler) {
+      const bid = localAtama[ilce.id];
+      if (!bid) continue;
+      const { data: ex } = await supabase.from("ilce_bolge" as any).select("ilce_id").eq("ilce_id", ilce.id).maybeSingle();
+      if (ex) await supabase.from("ilce_bolge" as any).update({ bolge_id: bid }).eq("ilce_id", ilce.id);
+      else await supabase.from("ilce_bolge" as any).insert({ ilce_id: ilce.id, bolge_id: bid });
+    }
+    toast.success("Bölge yapılandırması kaydedildi");
+    reload();
+    onClose();
+  };
+
+  return (
+    <Dialog open={!!il} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{il?.ad} · Seçim Bölgeleri</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div>
+            <Label className="text-xs">Bölge Vekil Sayıları</Label>
+            <div className="grid gap-2 mt-2">
+              {bolgeler.map((b) => (
+                <div key={b.id} className="flex items-center gap-2">
+                  <span className="text-sm flex-1">{b.sira}. Bölge — {b.ad}</span>
+                  <Input
+                    type="number" min={0} value={localVekil[b.id] ?? 0}
+                    onChange={(e) => setLocalVekil((p) => ({ ...p, [b.id]: parseInt(e.target.value || "0", 10) }))}
+                    className="h-8 w-24 text-center"
+                  />
+                  <span className="text-xs text-muted-foreground">vekil</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div>
+            <Label className="text-xs">İlçe → Bölge Atamaları</Label>
+            <div className="grid gap-1 mt-2 max-h-80 overflow-y-auto">
+              {ilceler.map((ilce) => (
+                <div key={ilce.id} className="flex items-center gap-2">
+                  <span className="text-sm flex-1 truncate">{ilce.ad}</span>
+                  <select
+                    value={localAtama[ilce.id] ?? ""}
+                    onChange={(e) => setLocalAtama((p) => ({ ...p, [ilce.id]: e.target.value }))}
+                    className="h-8 rounded border bg-background px-2 text-xs"
+                  >
+                    <option value="">— Seçiniz —</option>
+                    {bolgeler.map((b) => (
+                      <option key={b.id} value={b.id}>{b.sira}. Bölge</option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>İptal</Button>
+          <Button onClick={save}>Kaydet</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
