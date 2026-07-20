@@ -35,6 +35,7 @@ const MusahitPanel = () => {
   const [adaylar, setAdaylar] = useState<Aday[]>([]);
   const [ittifaklar, setIttifaklar] = useState<Ittifak[]>([]);
   const [adayPartileri, setAdayPartileri] = useState<AdayPartiLink[]>([]);
+  const [ilceBolgeMap, setIlceBolgeMap] = useState<Record<string, string>>({});
   // form per seçim türü
   type FormState = { sonucId: string | null; kullanilan_oy: number; gecersiz_oy: number; oylar: Record<string, number>; readonly: boolean };
   const emptyForm = (): FormState => ({ sonucId: null, kullanilan_oy: 0, gecersiz_oy: 0, oylar: {}, readonly: false });
@@ -93,8 +94,9 @@ const MusahitPanel = () => {
     return votablesForSandik(aktifTur, {
       partiler, kapsam, adaylar, ittifaklar, adayPartileri,
       il_id: selSandik.il_id, ilce_id: selSandik.ilce_id,
+      bolge_id: ilceBolgeMap[selSandik.ilce_id] ?? null,
     });
-  }, [partiler, kapsam, adaylar, ittifaklar, adayPartileri, aktifTur, selSandik]);
+  }, [partiler, kapsam, adaylar, ittifaklar, adayPartileri, aktifTur, selSandik, ilceBolgeMap]);
 
   // Load tüm 3 türün sonuçları
   const loadAll = async () => {
