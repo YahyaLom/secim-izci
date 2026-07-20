@@ -28,12 +28,25 @@ export interface Aday {
   renk?: string | null;
   /** Milletvekili bağımsız adayları için bağlı olduğu il */
   il_id?: string | null;
+  /** Milletvekili bağımsız adayları için bağlı olduğu seçim bölgesi (İST/ANK/İZM için) */
+  bolge_id?: string | null;
 }
 export interface Ittifak { id: string; ad: string; kisaltma: string | null; renk: string | null; }
 export interface AdayPartiLink { aday_id: string; parti_id: string; }
 
 /** Junction satırı: bir partinin belirli bir seçim türü için bağlı olduğu ittifak. */
 export interface IttifakPartiLink { ittifak_id: string; parti_id: string; secim_turu: SecimTuru; }
+
+/** Seçim bölgesi (İstanbul/Ankara/İzmir gibi çok bölgeli iller için). */
+export interface Bolge {
+  id: string;
+  il_id: string;
+  ad: string;
+  sira: number;
+  vekil_sayisi: number;
+}
+/** İlçe → bölge eşleme */
+export interface IlceBolge { ilce_id: string; bolge_id: string; }
 
 export const partiToVotable = (p: Parti): VotableItem => ({
   id: p.id, kind: "parti", ad: p.ad, kisaltma: p.kisaltma, renk: p.renk, logo_url: p.logo_url,
@@ -80,6 +93,8 @@ export const votablesForSandik = (
     adayPartileri: AdayPartiLink[];
     il_id: string | null;
     ilce_id: string | null;
+    /** Sandığın ilçesinin bağlı olduğu bölge (çok bölgeli illerde). Diğer illerde null. */
+    bolge_id?: string | null;
   },
 ): VotableItem[] => {
   if (tur === "cumhurbaskanligi") {
@@ -93,7 +108,14 @@ export const votablesForSandik = (
     // Bağımsız milletvekili adayları: bu ile atanmış olanlar
     const bagimsizAdaylar = ctx.il_id
       ? ctx.adaylar
-          .filter((a) => a.secim_turu === "milletvekili" && a.bagimsiz && a.il_id === ctx.il_id)
+          .filter((a) => {
+            if (a.secim_turu !== "milletvekili" || !a.bagimsiz || a.il_id !== ctx.il_id) return false;
+            // Çok bölgeli il: sandığın bölgesi ile adayın bölgesi eşleşmeli
+            if (ctx.bolge_id) return a.bolge_id === ctx.bolge_id;
+            // Aday belirli bir bölgeye bağlıysa ama sandığın bölgesi bilinmiyorsa gösterme
+            if (a.bolge_id) return false;
+            return true;
+          })
           .sort((a, b) => (a.sira ?? 0) - (b.sira ?? 0))
           .map((a) => adayToVotable(a, ctx.ittifaklar, ctx.partiler, ctx.adayPartileri))
       : [];
@@ -157,17 +179,21 @@ export const upsertOy = async (
 
 /** Aday/parti tablolarını birlikte yükle */
 export const loadAdayDataset = async () => {
-  const [{ data: a }, { data: i }, { data: ap }, { data: ip }] = await Promise.all([
+  const [{ data: a }, { data: i }, { data: ap }, { data: ip }, { data: b }, { data: ib }] = await Promise.all([
     supabase.from("adaylar").select("*").order("sira"),
     supabase.from("ittifaklar").select("*"),
     supabase.from("aday_partileri").select("*"),
     supabase.from("ittifak_partileri" as any).select("*"),
+    supabase.from("secim_bolgeleri" as any).select("*").order("sira"),
+    supabase.from("ilce_bolge" as any).select("*"),
   ]);
   return {
     adaylar: (a ?? []) as Aday[],
     ittifaklar: (i ?? []) as Ittifak[],
     adayPartileri: (ap ?? []) as AdayPartiLink[],
     ittifakPartileri: (ip ?? []) as unknown as IttifakPartiLink[],
+    bolgeler: (b ?? []) as unknown as Bolge[],
+    ilceBolgeler: (ib ?? []) as unknown as IlceBolge[],
   };
 };
 
