@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { NumberInput } from "@/components/NumberInput";
 import { toast } from "sonner";
-import { ChevronRight, Plus, Trash2, ArrowLeft, School, MapPin, Vote, Lock, Calculator, Users2, Pencil, RotateCcw } from "lucide-react";
+import { ChevronRight, Plus, Trash2, ArrowLeft, School, MapPin, Vote, Lock, Calculator, Users2, Pencil, RotateCcw, Map as MapIcon } from "lucide-react";
 import { uyeSayisiNonBuyuksehir, uyeSayisiBuyuksehirIlce, kontenjanSayisi } from "@/lib/meclis";
 
 interface Il { id: string; ad: string; plaka: number | null; milletvekili_sayisi: number; buyuksehir: boolean; nufus: number; }
@@ -25,6 +25,8 @@ interface MeclisKap {
   kontenjan: number;
   manuel: boolean;
 }
+interface Bolge { id: string; il_id: string; ad: string; sira: number; vekil_sayisi: number; }
+interface IlceBolge { ilce_id: string; bolge_id: string; }
 
 type View = "il" | "ilce" | "okul" | "sandik";
 
@@ -44,6 +46,9 @@ const Cografya = () => {
 
   const [kapasite, setKapasite] = useState<MeclisKap[]>([]);
   const [editKap, setEditKap] = useState<{ ilce: Ilce; toplam: number; kontenjan: number } | null>(null);
+  const [bolgeler, setBolgeler] = useState<Bolge[]>([]);
+  const [ilceBolge, setIlceBolge] = useState<IlceBolge[]>([]);
+  const [bolgeDialog, setBolgeDialog] = useState<Il | null>(null);
 
   const loadIller = async () => {
     const { data } = await supabase.from("iller").select("*").order("plaka");
@@ -65,8 +70,18 @@ const Cografya = () => {
     const { data } = await supabase.from("meclis_kapasite").select("id, secim_turu, il_id, ilce_id, toplam_uye, kontenjan, manuel");
     setKapasite((data ?? []) as any);
   };
+  const loadBolgeler = async () => {
+    const [{ data: b }, { data: ib }] = await Promise.all([
+      supabase.from("secim_bolgeleri" as any).select("*").order("sira"),
+      supabase.from("ilce_bolge" as any).select("*"),
+    ]);
+    setBolgeler((b ?? []) as any);
+    setIlceBolge((ib ?? []) as any);
+  };
 
-  useEffect(() => { loadIller(); loadKapasite(); }, []);
+  useEffect(() => { loadIller(); loadKapasite(); loadBolgeler(); }, []);
+
+  const bolgelerForIl = (ilId: string) => bolgeler.filter((b) => b.il_id === ilId).sort((a, b) => a.sira - b.sira);
 
   const otomatikIlceUye = (ilceNufus: number, ilBuyuksehir: boolean) =>
     ilBuyuksehir ? uyeSayisiBuyuksehirIlce(ilceNufus) : uyeSayisiNonBuyuksehir(ilceNufus);
