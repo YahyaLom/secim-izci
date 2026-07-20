@@ -246,6 +246,7 @@ const Cografya = () => {
                 <span className="font-medium truncate text-sm">
                   {il.ad}
                   {il.buyuksehir && <Badge variant="secondary" className="ml-1 text-[9px] px-1 py-0">BŞ</Badge>}
+                  {bolgelerForIl(il.id).length > 1 && <Badge variant="outline" className="ml-1 text-[9px] px-1 py-0">{bolgelerForIl(il.id).length} Bölge</Badge>}
                 </span>
               </button>
               <Switch checked={!!il.buyuksehir} onCheckedChange={(v) => toggleBuyuksehir(il, v)} title="Büyükşehir mi?" />
@@ -271,12 +272,24 @@ const Cografya = () => {
                   updateMv(il, isNaN(v) ? 0 : v);
                 }}
                 className="h-8 w-12 text-center text-xs px-1" title="Milletvekili sayısı" />
+              {bolgelerForIl(il.id).length > 0 && (
+                <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" title="Seçim bölgelerini düzenle" onClick={() => setBolgeDialog(il)}>
+                  <MapIcon className="w-4 h-4 text-primary" />
+                </Button>
+              )}
               <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={() => openIl(il)}>
                 <ChevronRight className="w-4 h-4 text-muted-foreground" />
               </Button>
             </div>
           ))}
         </div>
+        <BolgeDialog
+          il={bolgeDialog}
+          bolgeler={bolgeDialog ? bolgelerForIl(bolgeDialog.id) : []}
+          ilceBolge={ilceBolge}
+          onClose={() => setBolgeDialog(null)}
+          reload={loadBolgeler}
+        />
       </div>
     );
   }
