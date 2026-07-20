@@ -74,6 +74,7 @@ const MusahitPanel = () => {
       setAdaylar(adayDs.adaylar);
       setIttifaklar(adayDs.ittifaklar);
       setAdayPartileri(adayDs.adayPartileri);
+      setIlceBolgeMap(Object.fromEntries((adayDs.ilceBolgeler ?? []).map((r) => [r.ilce_id, r.bolge_id])));
       if (list.length > 0 && !selSandikId) setSelSandikId(list[0].id);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
