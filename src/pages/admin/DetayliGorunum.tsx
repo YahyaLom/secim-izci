@@ -997,6 +997,24 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
                 </Button>
               )}
             </div>
+            {isMilletvekili && isCokBolgeli && (
+              <div className="flex flex-wrap gap-1 mt-2">
+                <button
+                  type="button"
+                  className={`px-2 py-0.5 rounded text-[10px] border ${selectedBolgeId === null ? "bg-primary text-primary-foreground border-primary" : "bg-background"}`}
+                  onClick={() => setSelectedBolgeId(null)}
+                >Tümü</button>
+                {seciliIlBolgeleri.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    className={`px-2 py-0.5 rounded text-[10px] border ${selectedBolgeId === b.id ? "bg-primary text-primary-foreground border-primary" : "bg-background"}`}
+                    onClick={() => setSelectedBolgeId(b.id)}
+                    title={`${b.vekil_sayisi} vekil`}
+                  >{b.sira}. Bölge · {b.vekil_sayisi}</button>
+                ))}
+              </div>
+            )}
           </CardHeader>
           <CardContent className="space-y-2 flex-1 overflow-y-auto min-h-0 max-h-[720px]">
             {(() => {
