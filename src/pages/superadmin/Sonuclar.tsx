@@ -288,11 +288,13 @@ const SandikDuzenle = () => {
 
   const aktifVotables = useMemo<VotableItem[]>(() => {
     if (step === "cumhurbaskanligi" || step === "milletvekili") {
+      const bolge_id = (adayDs.ilceBolgeler ?? []).find((r: any) => r.ilce_id === ilce?.id)?.bolge_id ?? null;
       return votablesForSandik(step, {
         partiler: partiler.map((p) => ({ ...p, logo_url: p.logo_url ?? null })),
         kapsam,
         adaylar: adayDs.adaylar, ittifaklar: adayDs.ittifaklar, adayPartileri: adayDs.adayPartileri,
         il_id: il?.id ?? null, ilce_id: ilce?.id ?? null,
+        bolge_id,
       });
     }
     if (!il || !ilce) return [];
