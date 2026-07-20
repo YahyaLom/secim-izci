@@ -23,6 +23,8 @@ interface Okul { id: string; ad: string; ilce_id: string; }
 interface Sandik { id: string; okul_id: string; sandik_no: string; toplam_secmen: number; }
 interface Sonuc { id: string; sandik_id: string; kullanilan_oy: number; gecersiz_oy: number; secim_turu: SecimTuru; }
 interface Oy { id: string; sandik_id: string; parti_id: string; oy_sayisi: number; secim_turu: SecimTuru; }
+interface Bolge { id: string; il_id: string; ad: string; sira: number; vekil_sayisi: number; }
+interface IlceBolge { ilce_id: string; bolge_id: string; }
 interface MeclisKap { id: string; secim_turu: "meclis" | "il_meclis"; il_id: string | null; ilce_id: string | null; toplam_uye: number; kontenjan: number; manuel: boolean; }
 interface BelediyeAday {
   id: string;
@@ -71,6 +73,9 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
   const [ittifakPartileri, setIttifakPartileri] = useState<IttifakPartiLink[]>([]);
   const [belediyeAdaylari, setBelediyeAdaylari] = useState<BelediyeAday[]>([]);
   const [meclisKap, setMeclisKap] = useState<MeclisKap[]>([]);
+  const [bolgeler, setBolgeler] = useState<Bolge[]>([]);
+  const [ilceBolgeler, setIlceBolgeler] = useState<IlceBolge[]>([]);
+  const [selectedBolgeId, setSelectedBolgeId] = useState<string | null>(null); // "all" ise null
   const [geo, setGeo] = useState<any>(null);
   const [ilceGeo, setIlceGeo] = useState<any>(null);
   const [ilceGeoLoading, setIlceGeoLoading] = useState(false);
@@ -85,7 +90,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
 
   useEffect(() => {
     (async () => {
-      const [il, ilc, ok, sa, so, pa, oy, ad, it, ao, ip, ba, mk] = await Promise.all([
+      const [il, ilc, ok, sa, so, pa, oy, ad, it, ao, ip, ba, mk, bg, ibg] = await Promise.all([
         supabase.from("iller").select("id, ad, milletvekili_sayisi, buyuksehir, nufus").order("ad"),
         supabase.from("ilceler").select("id, ad, il_id"),
         supabase.from("okullar").select("id, ad, ilce_id"),
@@ -99,6 +104,8 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
         supabase.from("ittifak_partileri" as any).select("*"),
         supabase.from("belediye_adaylari" as any).select("*"),
         supabase.from("meclis_kapasite").select("id, secim_turu, il_id, ilce_id, toplam_uye, kontenjan, manuel"),
+        supabase.from("secim_bolgeleri" as any).select("*").order("sira"),
+        supabase.from("ilce_bolge" as any).select("*"),
       ]);
       setIller((il.data ?? []) as any);
       setIlceler((ilc.data ?? []) as any);
@@ -113,9 +120,23 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       setIttifakPartileri((ip.data ?? []) as any);
       setBelediyeAdaylari((ba.data ?? []) as any);
       setMeclisKap((mk.data ?? []) as any);
+      setBolgeler((bg.data ?? []) as any);
+      setIlceBolgeler((ibg.data ?? []) as any);
     })();
     fetch("/maps/tr-cities.json").then((r) => r.json()).then(setGeo).catch(() => setGeo(null));
   }, []);
+
+  // ----- Bölge yardımcıları -----
+  const bolgelerByIl = useMemo(() => {
+    const m: Record<string, Bolge[]> = {};
+    bolgeler.forEach((b) => { (m[b.il_id] ||= []).push(b); });
+    Object.values(m).forEach((arr) => arr.sort((a, b) => a.sira - b.sira));
+    return m;
+  }, [bolgeler]);
+  const ilceBolgeMap = useMemo(() => Object.fromEntries(ilceBolgeler.map((r) => [r.ilce_id, r.bolge_id])), [ilceBolgeler]);
+  const seciliIlBolgeleri = seciliIlId ? (bolgelerByIl[seciliIlId] ?? []) : [];
+  const isCokBolgeli = seciliIlBolgeleri.length > 1;
+  useEffect(() => { setSelectedBolgeId(null); }, [seciliIlId]);
 
   // ----- yardımcı haritalar -----
   const ilByKey = useMemo(() => {
