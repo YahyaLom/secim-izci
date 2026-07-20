@@ -220,7 +220,7 @@ const SandikDuzenle = () => {
   const [ilce, setIlce] = useState<Ilce | null>(null);
   const [partiler, setPartiler] = useState<Parti[]>([]);
   const [kapsam, setKapsam] = useState<KapsamRow[]>([]);
-  const [adayDs, setAdayDs] = useState<{ adaylar: any[]; ittifaklar: any[]; adayPartileri: any[] }>({ adaylar: [], ittifaklar: [], adayPartileri: [] });
+  const [adayDs, setAdayDs] = useState<{ adaylar: any[]; ittifaklar: any[]; adayPartileri: any[]; ilceBolgeler?: any[] }>({ adaylar: [], ittifaklar: [], adayPartileri: [], ilceBolgeler: [] });
   const [step, setStep] = useState<SecimTuru>(turler[0]);
   useEffect(() => { setStep(turler[0]); }, [turler]);
   type FormState = { sonucId: string | null; kullanilan_oy: number; gecersiz_oy: number; oylar: Record<string, number> };
@@ -288,11 +288,13 @@ const SandikDuzenle = () => {
 
   const aktifVotables = useMemo<VotableItem[]>(() => {
     if (step === "cumhurbaskanligi" || step === "milletvekili") {
+      const bolge_id = (adayDs.ilceBolgeler ?? []).find((r: any) => r.ilce_id === ilce?.id)?.bolge_id ?? null;
       return votablesForSandik(step, {
         partiler: partiler.map((p) => ({ ...p, logo_url: p.logo_url ?? null })),
         kapsam,
         adaylar: adayDs.adaylar, ittifaklar: adayDs.ittifaklar, adayPartileri: adayDs.adayPartileri,
         il_id: il?.id ?? null, ilce_id: ilce?.id ?? null,
+        bolge_id,
       });
     }
     if (!il || !ilce) return [];

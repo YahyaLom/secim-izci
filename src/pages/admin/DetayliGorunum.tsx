@@ -23,6 +23,8 @@ interface Okul { id: string; ad: string; ilce_id: string; }
 interface Sandik { id: string; okul_id: string; sandik_no: string; toplam_secmen: number; }
 interface Sonuc { id: string; sandik_id: string; kullanilan_oy: number; gecersiz_oy: number; secim_turu: SecimTuru; }
 interface Oy { id: string; sandik_id: string; parti_id: string; oy_sayisi: number; secim_turu: SecimTuru; }
+interface Bolge { id: string; il_id: string; ad: string; sira: number; vekil_sayisi: number; }
+interface IlceBolge { ilce_id: string; bolge_id: string; }
 interface MeclisKap { id: string; secim_turu: "meclis" | "il_meclis"; il_id: string | null; ilce_id: string | null; toplam_uye: number; kontenjan: number; manuel: boolean; }
 interface BelediyeAday {
   id: string;
@@ -71,6 +73,9 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
   const [ittifakPartileri, setIttifakPartileri] = useState<IttifakPartiLink[]>([]);
   const [belediyeAdaylari, setBelediyeAdaylari] = useState<BelediyeAday[]>([]);
   const [meclisKap, setMeclisKap] = useState<MeclisKap[]>([]);
+  const [bolgeler, setBolgeler] = useState<Bolge[]>([]);
+  const [ilceBolgeler, setIlceBolgeler] = useState<IlceBolge[]>([]);
+  const [selectedBolgeId, setSelectedBolgeId] = useState<string | null>(null); // "all" ise null
   const [geo, setGeo] = useState<any>(null);
   const [ilceGeo, setIlceGeo] = useState<any>(null);
   const [ilceGeoLoading, setIlceGeoLoading] = useState(false);
@@ -85,7 +90,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
 
   useEffect(() => {
     (async () => {
-      const [il, ilc, ok, sa, so, pa, oy, ad, it, ao, ip, ba, mk] = await Promise.all([
+      const [il, ilc, ok, sa, so, pa, oy, ad, it, ao, ip, ba, mk, bg, ibg] = await Promise.all([
         supabase.from("iller").select("id, ad, milletvekili_sayisi, buyuksehir, nufus").order("ad"),
         supabase.from("ilceler").select("id, ad, il_id"),
         supabase.from("okullar").select("id, ad, ilce_id"),
@@ -99,6 +104,8 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
         supabase.from("ittifak_partileri" as any).select("*"),
         supabase.from("belediye_adaylari" as any).select("*"),
         supabase.from("meclis_kapasite").select("id, secim_turu, il_id, ilce_id, toplam_uye, kontenjan, manuel"),
+        supabase.from("secim_bolgeleri" as any).select("*").order("sira"),
+        supabase.from("ilce_bolge" as any).select("*"),
       ]);
       setIller((il.data ?? []) as any);
       setIlceler((ilc.data ?? []) as any);
@@ -113,9 +120,23 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       setIttifakPartileri((ip.data ?? []) as any);
       setBelediyeAdaylari((ba.data ?? []) as any);
       setMeclisKap((mk.data ?? []) as any);
+      setBolgeler((bg.data ?? []) as any);
+      setIlceBolgeler((ibg.data ?? []) as any);
     })();
     fetch("/maps/tr-cities.json").then((r) => r.json()).then(setGeo).catch(() => setGeo(null));
   }, []);
+
+  // ----- Bölge yardımcıları -----
+  const bolgelerByIl = useMemo(() => {
+    const m: Record<string, Bolge[]> = {};
+    bolgeler.forEach((b) => { (m[b.il_id] ||= []).push(b); });
+    Object.values(m).forEach((arr) => arr.sort((a, b) => a.sira - b.sira));
+    return m;
+  }, [bolgeler]);
+  const ilceBolgeMap = useMemo(() => Object.fromEntries(ilceBolgeler.map((r) => [r.ilce_id, r.bolge_id])), [ilceBolgeler]);
+  const seciliIlBolgeleri = seciliIlId ? (bolgelerByIl[seciliIlId] ?? []) : [];
+  const isCokBolgeli = seciliIlBolgeleri.length > 1;
+  useEffect(() => { setSelectedBolgeId(null); }, [seciliIlId]);
 
   // ----- yardımcı haritalar -----
   const ilByKey = useMemo(() => {
@@ -497,7 +518,11 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
   const milletvekiliGroups = useMemo<IttifakGroupRow[] | null>(() => {
     if (!isMilletvekili) return null;
     let ids: Set<string>;
-    if (seciliIlceId) {
+    if (isCokBolgeli && selectedBolgeId) {
+      const ilceIds = ilceBolgeler.filter((r) => r.bolge_id === selectedBolgeId).map((r) => r.ilce_id);
+      const okulIds = okullar.filter((o) => ilceIds.includes(o.ilce_id)).map((o) => o.id);
+      ids = new Set(sandiklar.filter((s) => okulIds.includes(s.okul_id)).map((s) => s.id));
+    } else if (seciliIlceId) {
       const okulIds = okullar.filter((o) => o.ilce_id === seciliIlceId).map((o) => o.id);
       ids = new Set(sandiklar.filter((s) => okulIds.includes(s.okul_id)).map((s) => s.id));
     } else if (seciliIlId) {
@@ -511,7 +536,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       sumsByParti[o.parti_id] = (sumsByParti[o.parti_id] || 0) + (o.oy_sayisi || 0);
     });
     return groupByIttifak(partilerForSecim as any, ittifaklarOfSecim, sumsByParti);
-  }, [isMilletvekili, seciliIlceId, seciliIlId, okullar, sandiklar, ilSandikIds, allIds, oylarBySecim, partilerForSecim, ittifaklarOfSecim]);
+  }, [isMilletvekili, seciliIlceId, seciliIlId, okullar, sandiklar, ilSandikIds, allIds, oylarBySecim, partilerForSecim, ittifaklarOfSecim, isCokBolgeli, selectedBolgeId, ilceBolgeler]);
 
   // Milletvekili dağılımı: %7 ittifak barajı + il bazlı D'Hondt
   // - Bir il seçiliyse: o ilin sandalye sayısı kullanılır.
@@ -529,15 +554,13 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       ulkeSumsByParti[o.parti_id] = (ulkeSumsByParti[o.parti_id] || 0) + (o.oy_sayisi || 0);
     });
 
-    const hesaplaIl = (ilId: string): VekilDagilimRow[] => {
-      const ids = ilSandikIds[ilId] ?? new Set<string>();
+    // Belirli bir sandık kümesi ve sandalye sayısı ile D'Hondt hesabı
+    const hesaplaCevre = (ids: Set<string>, sandalye: number): VekilDagilimRow[] => {
       const sumsByParti: Record<string, number> = {};
       oylarBySecim.forEach((o) => {
         if (!ids.has(o.sandik_id)) return;
         sumsByParti[o.parti_id] = (sumsByParti[o.parti_id] || 0) + (o.oy_sayisi || 0);
       });
-      const il = iller.find((x) => x.id === ilId);
-      const sandalye = Math.max(0, il?.milletvekili_sayisi || 0);
       const { rows } = computeMilletvekiliDagilimi(
         partilerForSecim as any,
         ittifaklarOfSecim,
@@ -548,10 +571,51 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       return rows;
     };
 
+    // Bir bölgenin sandık ID setini üret
+    const bolgeSandikIds = (bolgeId: string): Set<string> => {
+      const ilceIds = ilceBolgeler.filter((r) => r.bolge_id === bolgeId).map((r) => r.ilce_id);
+      const set = new Set<string>();
+      sandiklar.forEach((s) => {
+        const loc = sandikLoc[s.id];
+        if (loc && ilceIds.includes(loc.ilce_id)) set.add(s.id);
+      });
+      return set;
+    };
+
+    const hesaplaIl = (ilId: string): { rows: VekilDagilimRow[]; sandalye: number } => {
+      const ilBolge = bolgelerByIl[ilId] ?? [];
+      if (ilBolge.length > 1) {
+        // Çok bölgeli il: her bölgeyi ayrı D'Hondt'a sok, sonra topla
+        const acc = new Map<string, VekilDagilimRow>();
+        let toplamSand = 0;
+        ilBolge.forEach((b) => {
+          toplamSand += b.vekil_sayisi;
+          if (b.vekil_sayisi <= 0) return;
+          const rows = hesaplaCevre(bolgeSandikIds(b.id), b.vekil_sayisi);
+          rows.forEach((r) => {
+            const ex = acc.get(r.parti_id);
+            if (ex) { ex.oy += r.oy; ex.vekil += r.vekil; } else acc.set(r.parti_id, { ...r });
+          });
+        });
+        return { rows: Array.from(acc.values()), sandalye: toplamSand };
+      }
+      const il = iller.find((x) => x.id === ilId);
+      const sandalye = Math.max(0, il?.milletvekili_sayisi || 0);
+      return { rows: hesaplaCevre(ilSandikIds[ilId] ?? new Set(), sandalye), sandalye };
+    };
+
     if (seciliIlId) {
       const il = iller.find((x) => x.id === seciliIlId);
-      const sandalye = Math.max(0, il?.milletvekili_sayisi || 0);
-      const rows = hesaplaIl(seciliIlId);
+      const ilBolge = bolgelerByIl[seciliIlId] ?? [];
+      // Belirli bir bölge seçildiyse sadece o bölge
+      if (ilBolge.length > 1 && selectedBolgeId) {
+        const b = ilBolge.find((x) => x.id === selectedBolgeId);
+        if (b) {
+          const rows = hesaplaCevre(bolgeSandikIds(b.id), b.vekil_sayisi);
+          return { rows, toplamSandalye: b.vekil_sayisi, kapsamLabel: b.ad };
+        }
+      }
+      const { rows, sandalye } = hesaplaIl(seciliIlId);
       return { rows, toplamSandalye: sandalye, kapsamLabel: il?.ad ?? "" };
     }
 
@@ -559,8 +623,8 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
     const toplamRows = new Map<string, VekilDagilimRow>();
     let toplamSandalye = 0;
     iller.forEach((il) => {
-      toplamSandalye += Math.max(0, il.milletvekili_sayisi || 0);
-      const rows = hesaplaIl(il.id);
+      const { rows, sandalye } = hesaplaIl(il.id);
+      toplamSandalye += sandalye;
       rows.forEach((r) => {
         const ex = toplamRows.get(r.parti_id);
         if (ex) {
@@ -576,7 +640,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       .map((r) => ({ ...r, oran: totalOy > 0 ? (r.oy / totalOy) * 100 : 0, ittifak_oran: null, barajaTakildi: false }))
       .sort((a, b) => b.vekil - a.vekil || b.oy - a.oy);
     return { rows, toplamSandalye, kapsamLabel: "Türkiye Geneli" };
-  }, [isMilletvekili, seciliIlId, iller, ilSandikIds, oylarBySecim, partilerForSecim, ittifaklarOfSecim]);
+  }, [isMilletvekili, seciliIlId, selectedBolgeId, iller, ilSandikIds, oylarBySecim, partilerForSecim, ittifaklarOfSecim, bolgelerByIl, ilceBolgeler, sandiklar, sandikLoc]);
 
   // ===== Meclis (ilçe / il genel) koltuk dağılımı =====
   // secim === "meclis" + ilçe seçili → o ilçe için
@@ -937,6 +1001,24 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
                 </Button>
               )}
             </div>
+            {isMilletvekili && isCokBolgeli && (
+              <div className="flex flex-wrap gap-1 mt-2">
+                <button
+                  type="button"
+                  className={`px-2 py-0.5 rounded text-[10px] border ${selectedBolgeId === null ? "bg-primary text-primary-foreground border-primary" : "bg-background"}`}
+                  onClick={() => setSelectedBolgeId(null)}
+                >Tümü</button>
+                {seciliIlBolgeleri.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    className={`px-2 py-0.5 rounded text-[10px] border ${selectedBolgeId === b.id ? "bg-primary text-primary-foreground border-primary" : "bg-background"}`}
+                    onClick={() => setSelectedBolgeId(b.id)}
+                    title={`${b.vekil_sayisi} vekil`}
+                  >{b.sira}. Bölge · {b.vekil_sayisi}</button>
+                ))}
+              </div>
+            )}
           </CardHeader>
           <CardContent className="space-y-2 flex-1 overflow-y-auto min-h-0 max-h-[720px]">
             {(() => {

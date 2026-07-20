@@ -1,69 +1,84 @@
-# Bağımsız Milletvekili Adayı Desteği
+# İstanbul / Ankara / İzmir Çok Bölgeli (Seçim Çevresi) Sistemi
 
-Genel seçim (milletvekili) için bağımsız aday tanımlama, oy girişi ve kanuna uygun vekil hesabı ekleyeceğim.
+Genel seçim (milletvekili) hesaplamasında İstanbul, Ankara ve İzmir için **birden fazla seçim çevresi** (bölge) desteği ekleyeceğim. Mevzuata göre bu illerde milletvekilleri her ilin tamamı üzerinden değil, ilçelerin gruplandığı **bölgeler bazında** dağıtılır.
 
-## Mevzuat (uygulanacak kural)
+## Mevzuat özeti
 
-Bağımsız milletvekili adayları:
-- **%7 barajına tabi değildir.**
-- Kazanma eşiği: **il seçim çevresinde** aldığı oy ≥ (ilin geçerli oy toplamı / ilin çıkaracağı vekil sayısı). Bu "seçim çevresi barajı"dır.
-- Eşiği geçen bağımsız, kendi adına **1 koltuk** alır. İl bu koltuk düşüldükten sonra kalan sandalyeler için D'Hondt uygulanır (barajı geçen partiler/ittifak partileri arasında).
+- İstanbul: 3 seçim çevresi (1., 2., 3. Bölge)
+- Ankara: 2 seçim çevresi (1., 2. Bölge)
+- İzmir: 2 seçim çevresi (1., 2. Bölge)
+- Her bölgenin kendi vekil sayısı ve kendi D'Hondt hesabı vardır. Baraj (%7) yine Türkiye geneli üzerinden kontrol edilir.
+- Bağımsız aday bir **bölgeye** bağlanır; seçim çevresi barajı = bölge geçerli oy / bölge vekil sayısı.
 
-## 1. Veritabanı (migration)
+## 1. Veritabanı
 
-- `adaylar.il_id UUID NULL REFERENCES iller(id)` — milletvekili adayının bağlı olduğu il. Cumhurbaşkanı adaylarında NULL kalır.
-- Mevcut `secim_turu` kolonu zaten var (default `cumhurbaskanligi`). Yeni bağımsız milletvekili adayları için `secim_turu='milletvekili'` + `bagimsiz=true` + `il_id=<il>` olacak.
-- Aday_oylari `secim_turu` kolonu zaten mevcut — ek şema gerekmiyor.
+Yeni tablo `secim_bolgeleri`:
+- `id`, `il_id` (FK → iller), `ad` (örn. "İstanbul 1. Bölge"), `sira` (1,2,3), `vekil_sayisi` (int)
 
-## 2. Superadmin — Adaylar sayfası
+`ilce_bolge` eşleme tablosu:
+- `ilce_id` (PK, FK → ilceler), `bolge_id` (FK → secim_bolgeleri)
+- Bir ilçe tek bir bölgeye bağlı.
 
-`Adaylar.tsx` "Adaylar" sekmesi yeniden düzenlenir:
-- Üstte **seçim türü seçici** (Cumhurbaşkanlığı / Milletvekili Bağımsız).
-- Cumhurbaşkanı akışı korunur.
-- Milletvekili modunda:
-  - "Bağımsız" toggle otomatik açık ve kilitli.
-  - **İl seçici** zorunlu (dropdown).
-  - Foto, ad, renk (opsiyonel) alanları aynı.
-  - İttifak/destekleyen parti alanları gizlenir.
-- Liste, seçilen türe göre filtreli gösterilir; bağımsız milletvekili kartında il adı badge olarak.
+`adaylar.bolge_id UUID NULL REFERENCES secim_bolgeleri(id)`:
+- Bağımsız milletvekili adayı İSTANBUL/ANKARA/İZMİR ise `bolge_id` seçilir, `il_id` yine dolu.
+- Diğer illerde `bolge_id` NULL kalır (il = bölge).
 
-## 3. Oy girişi (müşahit + yönetici + superadmin)
+Seed: 3 il için bölge kayıtları ve gerçek ilçe → bölge eşlemeleri (İstanbul 1: tarihi yarımada + batı yakası kuzeyi, 2: batı yakası güneyi, 3: Anadolu yakası; Ankara 1: merkez, 2: kırsal; İzmir 1: kuzey, 2: güney — mevcut YSK dağılımına göre).
 
-`votablesForSandik("milletvekili", ...)`:
-- Mevcut parti kapsam listesine ek olarak, sandığın il_id'sine atanmış `bagimsiz=true, secim_turu='milletvekili'` adaylarını da ekler.
-- Adaylar `parti_oylari` yerine `aday_oylari(secim_turu='milletvekili')` ile kaydedilir.
+Vekil sayıları TÜİK 2023'e göre superadmin tarafından girilecek; migration ile başlangıç değerleri yazılır.
 
-`fetchOylarMap` ve `upsertOy`: milletvekili modunda hem parti_oylari hem aday_oylari birleşik döner/yazar. Bunu için:
-- `secimVeri.ts` içinde `fetchOylarMap` genişletilir: milletvekili türünde ek olarak aday_oylari da okunur, sonuç map'ine (aday.id → oy) eklenir.
-- `upsertOy` votable.kind'a bakar: parti ise parti_oylari, aday ise aday_oylari'na yazar.
+## 2. Superadmin — Coğrafya
 
-Müşahit UI'ında iki kez oy girişi (iki müşahit) mantığı votable.id anahtarıyla çalıştığı için değişiklik gerektirmez.
+`Cografya.tsx` sayfasına, çok bölgeli 3 il için ekstra bölüm:
+- Bölge listesi (ad, vekil sayısı editable)
+- Her bölgenin altında ilçeleri (checkbox veya drag) atama arayüzü
+- Toplam vekil sayısı = ilin `vekil_sayisi` alanı ile senkron doğrulama uyarısı
 
-## 4. Sonuç hesabı — `computeMilletvekiliDagilimi`
+## 3. Superadmin — Adaylar
 
-Fonksiyon imzasına bağımsız adaylar parametresi eklenir:
-- `bagimsizAdaylar: { id, ad, foto_url, renk, il_id, oy }[]`
-- İlin toplam geçerli oyu = partilerin oyu + bağımsızların oyu.
-- Seçim çevresi eşiği = toplamGeçerli / toplamSandalye.
-- Eşiği geçen bağımsız → 1 koltuk (birden fazla eşiği geçerse her biri 1).
-- Kalan koltuklar D'Hondt'a girer (bağımsızların oyları D'Hondt'a katılmaz).
+Milletvekili bağımsız akışında:
+- İl İstanbul/Ankara/İzmir seçildiyse **Bölge** dropdown da zorunlu görünür
+- Diğer illerde bölge alanı gizli
 
-Dönen `rows` listesine bağımsızlar da eklenir (`ittifak_id=null`, `barajaTakildi` yerine `secimCevresiBarajiGecemedi` durumu bilgi amaçlı).
+## 4. Hesaplama (`src/lib/secimVeri.ts`)
 
-## 5. Görselleştirme
+`computeMilletvekiliDagilimi` şu an il bazlı çalışıyor. Yeni yardımcı:
 
-- `DetayliGorunum` milletvekili modu: bağımsızlar sıralama listesinde ayrı satır (foto + "Bağımsız" etiketi + renk).
-- Harita ili boyarken bağımsız kazandıysa: bağımsızın rengi kullanılır (partilerden fazla oy alırsa).
-- `ParlamentoChart`: bağımsız vekiller kendi renkleriyle ayrı grup olarak eklenir.
-- `AdminDashboard` özet ve `Kiyaslama` aynı hesaplamayı kullandığı için otomatik alır.
+```
+computeVekilDagilimiCokBolgeli(il, bolgeler, ilceler, sandiklar, ...)
+```
 
-## 6. Doğrulama
+- İl çok bölgeli değilse mevcut il-bazlı fonksiyona düşer.
+- Çok bölgeli ise her bölge için:
+  - Bölgeye bağlı ilçelerin sandık oylarını topla
+  - Türkiye geneli baraj tabanını (mevcut `barajOylari`) kullan
+  - Bölgenin `vekil_sayisi` üzerinden D'Hondt uygula
+  - Bölgeye kayıtlı bağımsız adayları seçim çevresi barajıyla değerlendir
 
-- Bir ile bağımsız aday ekle, oy gir, harita/liste/parlamento grafiğinde göründüğünü onayla.
-- Eşik altı bağımsız → 0 koltuk, oyu D'Hondt'a girmemeli.
-- Eşik üstü bağımsız → 1 koltuk, kalan koltuklar D'Hondt.
+## 5. Görselleştirme — Detaylı Görünüm
+
+`DetayliGorunum.tsx` milletvekili modunda seçili il İST/ANK/İZM ise:
+- Sıralama panelinin başına **Bölge seçici** (tab veya select): "Tümü / 1. Bölge / 2. Bölge / 3. Bölge"
+- "Tümü" seçildiğinde: bölge bazlı kartlar dikey listelenir, her kart bölgenin sıralama listesi + koltuk dağılımını gösterir
+- Tek bölge seçildiğinde: sadece o bölgenin oy sıralaması + parlamento grafiği
+- Harita ilçe kırılımında ilçeler halihazırda görünüyor; bölge sınırlarını farklı stroke ile çizeceğim (bolge_id'ye göre grup)
+
+`AdminDashboard` ve `Kiyaslama` bileşenleri aynı hesaplama fonksiyonunu kullandığı için otomatik uyum sağlar.
+
+## 6. Oy giriş (müşahit + yönetici + superadmin)
+
+Sandık `ilce_id` üzerinden zaten belliyken bölge otomatik türetilir (`ilce_bolge` ile). Oy giriş UI'ında değişiklik yok, sadece bağımsız aday listesi filtresi:
+- `votablesForSandik("milletvekili", ...)`: bağımsız aday listesi `bolge_id` uyumuna göre filtrelenir (sandığın ilçesinin bağlı olduğu bölgedeki bağımsızlar).
+
+## 7. Doğrulama
+
+- İstanbul'da 3 farklı bölgeye farklı partiler için oy gir, her bölgede farklı vekil dağılımı çıkmalı
+- Türkiye geneli baraj kontrolü hâlâ çalışıyor olmalı
+- Bağımsız aday sadece bağlı olduğu bölgede oy pusulasında çıkmalı
+- Çok bölgeli olmayan illerde davranış değişmemeli
 
 ## Teknik notlar
 
-- `secim_turu` filtresi `loadAdayDataset` sorgusunda tutulmaz; tüketiciler filtreleyecek.
-- `adaylar` tablosundaki `il_id` için index eklenir: `CREATE INDEX ON adaylar(il_id, secim_turu)`.
+- `secim_bolgeleri` ve `ilce_bolge` public grantleri + RLS (herkes okuyabilir, sadece superadmin yazabilir) migration'da ayarlanır.
+- İlk migration seed'i 3 ilin bölgelerini oluşturur; ilçe-bölge eşlemesi ikinci bir data insert ile YSK 2023 dağılımına göre yapılır.
+- Türkiye geneli parlamento grafiği: tüm bölgeler + il bazlı sonuçların toplamı olarak çalışır.

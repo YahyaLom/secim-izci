@@ -89,6 +89,7 @@ export type Database = {
         Row: {
           ad: string
           bagimsiz: boolean
+          bolge_id: string | null
           created_at: string
           foto_url: string | null
           id: string
@@ -101,6 +102,7 @@ export type Database = {
         Insert: {
           ad: string
           bagimsiz?: boolean
+          bolge_id?: string | null
           created_at?: string
           foto_url?: string | null
           id?: string
@@ -113,6 +115,7 @@ export type Database = {
         Update: {
           ad?: string
           bagimsiz?: boolean
+          bolge_id?: string | null
           created_at?: string
           foto_url?: string | null
           id?: string
@@ -123,6 +126,13 @@ export type Database = {
           sira?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "adaylar_bolge_id_fkey"
+            columns: ["bolge_id"]
+            isOneToOne: false
+            referencedRelation: "secim_bolgeleri"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "adaylar_il_id_fkey"
             columns: ["il_id"]
@@ -222,6 +232,39 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      ilce_bolge: {
+        Row: {
+          bolge_id: string
+          created_at: string
+          ilce_id: string
+        }
+        Insert: {
+          bolge_id: string
+          created_at?: string
+          ilce_id: string
+        }
+        Update: {
+          bolge_id?: string
+          created_at?: string
+          ilce_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ilce_bolge_bolge_id_fkey"
+            columns: ["bolge_id"]
+            isOneToOne: false
+            referencedRelation: "secim_bolgeleri"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ilce_bolge_ilce_id_fkey"
+            columns: ["ilce_id"]
+            isOneToOne: true
+            referencedRelation: "ilceler"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       ilceler: {
         Row: {
@@ -708,6 +751,44 @@ export type Database = {
             columns: ["okul_id"]
             isOneToOne: false
             referencedRelation: "okullar"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      secim_bolgeleri: {
+        Row: {
+          ad: string
+          created_at: string
+          id: string
+          il_id: string
+          sira: number
+          updated_at: string
+          vekil_sayisi: number
+        }
+        Insert: {
+          ad: string
+          created_at?: string
+          id?: string
+          il_id: string
+          sira: number
+          updated_at?: string
+          vekil_sayisi?: number
+        }
+        Update: {
+          ad?: string
+          created_at?: string
+          id?: string
+          il_id?: string
+          sira?: number
+          updated_at?: string
+          vekil_sayisi?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "secim_bolgeleri_il_id_fkey"
+            columns: ["il_id"]
+            isOneToOne: false
+            referencedRelation: "iller"
             referencedColumns: ["id"]
           },
         ]

@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { NumberInput } from "@/components/NumberInput";
 import { toast } from "sonner";
-import { ChevronRight, Plus, Trash2, ArrowLeft, School, MapPin, Vote, Lock, Calculator, Users2, Pencil, RotateCcw } from "lucide-react";
+import { ChevronRight, Plus, Trash2, ArrowLeft, School, MapPin, Vote, Lock, Calculator, Users2, Pencil, RotateCcw, Map as MapIcon } from "lucide-react";
 import { uyeSayisiNonBuyuksehir, uyeSayisiBuyuksehirIlce, kontenjanSayisi } from "@/lib/meclis";
 
 interface Il { id: string; ad: string; plaka: number | null; milletvekili_sayisi: number; buyuksehir: boolean; nufus: number; }
@@ -25,6 +25,8 @@ interface MeclisKap {
   kontenjan: number;
   manuel: boolean;
 }
+interface Bolge { id: string; il_id: string; ad: string; sira: number; vekil_sayisi: number; }
+interface IlceBolge { ilce_id: string; bolge_id: string; }
 
 type View = "il" | "ilce" | "okul" | "sandik";
 
@@ -44,6 +46,9 @@ const Cografya = () => {
 
   const [kapasite, setKapasite] = useState<MeclisKap[]>([]);
   const [editKap, setEditKap] = useState<{ ilce: Ilce; toplam: number; kontenjan: number } | null>(null);
+  const [bolgeler, setBolgeler] = useState<Bolge[]>([]);
+  const [ilceBolge, setIlceBolge] = useState<IlceBolge[]>([]);
+  const [bolgeDialog, setBolgeDialog] = useState<Il | null>(null);
 
   const loadIller = async () => {
     const { data } = await supabase.from("iller").select("*").order("plaka");
@@ -65,8 +70,18 @@ const Cografya = () => {
     const { data } = await supabase.from("meclis_kapasite").select("id, secim_turu, il_id, ilce_id, toplam_uye, kontenjan, manuel");
     setKapasite((data ?? []) as any);
   };
+  const loadBolgeler = async () => {
+    const [{ data: b }, { data: ib }] = await Promise.all([
+      supabase.from("secim_bolgeleri" as any).select("*").order("sira"),
+      supabase.from("ilce_bolge" as any).select("*"),
+    ]);
+    setBolgeler((b ?? []) as any);
+    setIlceBolge((ib ?? []) as any);
+  };
 
-  useEffect(() => { loadIller(); loadKapasite(); }, []);
+  useEffect(() => { loadIller(); loadKapasite(); loadBolgeler(); }, []);
+
+  const bolgelerForIl = (ilId: string) => bolgeler.filter((b) => b.il_id === ilId).sort((a, b) => a.sira - b.sira);
 
   const otomatikIlceUye = (ilceNufus: number, ilBuyuksehir: boolean) =>
     ilBuyuksehir ? uyeSayisiBuyuksehirIlce(ilceNufus) : uyeSayisiNonBuyuksehir(ilceNufus);
@@ -231,6 +246,7 @@ const Cografya = () => {
                 <span className="font-medium truncate text-sm">
                   {il.ad}
                   {il.buyuksehir && <Badge variant="secondary" className="ml-1 text-[9px] px-1 py-0">BŞ</Badge>}
+                  {bolgelerForIl(il.id).length > 1 && <Badge variant="outline" className="ml-1 text-[9px] px-1 py-0">{bolgelerForIl(il.id).length} Bölge</Badge>}
                 </span>
               </button>
               <Switch checked={!!il.buyuksehir} onCheckedChange={(v) => toggleBuyuksehir(il, v)} title="Büyükşehir mi?" />
@@ -256,12 +272,24 @@ const Cografya = () => {
                   updateMv(il, isNaN(v) ? 0 : v);
                 }}
                 className="h-8 w-12 text-center text-xs px-1" title="Milletvekili sayısı" />
+              {bolgelerForIl(il.id).length > 0 && (
+                <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" title="Seçim bölgelerini düzenle" onClick={() => setBolgeDialog(il)}>
+                  <MapIcon className="w-4 h-4 text-primary" />
+                </Button>
+              )}
               <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={() => openIl(il)}>
                 <ChevronRight className="w-4 h-4 text-muted-foreground" />
               </Button>
             </div>
           ))}
         </div>
+        <BolgeDialog
+          il={bolgeDialog}
+          bolgeler={bolgeDialog ? bolgelerForIl(bolgeDialog.id) : []}
+          ilceBolge={ilceBolge}
+          onClose={() => setBolgeDialog(null)}
+          reload={loadBolgeler}
+        />
       </div>
     );
   }
@@ -486,3 +514,97 @@ const Cografya = () => {
   );
 };
 export default Cografya;
+
+// -----------------------------------------------------------------------------
+// BolgeDialog: Seçim çevresi (bölge) vekil sayısı ve ilçe atamalarını yönetir.
+// -----------------------------------------------------------------------------
+const BolgeDialog = ({ il, bolgeler, ilceBolge, onClose, reload }: {
+  il: Il | null;
+  bolgeler: Bolge[];
+  ilceBolge: IlceBolge[];
+  onClose: () => void;
+  reload: () => void;
+}) => {
+  const [ilceler, setIlceler] = useState<Ilce[]>([]);
+  const [localVekil, setLocalVekil] = useState<Record<string, number>>({});
+  const [localAtama, setLocalAtama] = useState<Record<string, string>>({}); // ilce_id -> bolge_id
+
+  useEffect(() => {
+    if (!il) return;
+    (async () => {
+      const { data } = await supabase.from("ilceler").select("*").eq("il_id", il.id).order("ad");
+      setIlceler((data ?? []) as any);
+    })();
+    setLocalVekil(Object.fromEntries(bolgeler.map((b) => [b.id, b.vekil_sayisi])));
+    setLocalAtama(Object.fromEntries(ilceBolge.map((r) => [r.ilce_id, r.bolge_id])));
+  }, [il, bolgeler, ilceBolge]);
+
+  const save = async () => {
+    if (!il) return;
+    for (const b of bolgeler) {
+      await supabase.from("secim_bolgeleri" as any).update({ vekil_sayisi: localVekil[b.id] ?? 0 }).eq("id", b.id);
+    }
+    for (const ilce of ilceler) {
+      const bid = localAtama[ilce.id];
+      if (!bid) continue;
+      const { data: ex } = await supabase.from("ilce_bolge" as any).select("ilce_id").eq("ilce_id", ilce.id).maybeSingle();
+      if (ex) await supabase.from("ilce_bolge" as any).update({ bolge_id: bid }).eq("ilce_id", ilce.id);
+      else await supabase.from("ilce_bolge" as any).insert({ ilce_id: ilce.id, bolge_id: bid });
+    }
+    toast.success("Bölge yapılandırması kaydedildi");
+    reload();
+    onClose();
+  };
+
+  return (
+    <Dialog open={!!il} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{il?.ad} · Seçim Bölgeleri</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div>
+            <Label className="text-xs">Bölge Vekil Sayıları</Label>
+            <div className="grid gap-2 mt-2">
+              {bolgeler.map((b) => (
+                <div key={b.id} className="flex items-center gap-2">
+                  <span className="text-sm flex-1">{b.sira}. Bölge — {b.ad}</span>
+                  <Input
+                    type="number" min={0} value={localVekil[b.id] ?? 0}
+                    onChange={(e) => setLocalVekil((p) => ({ ...p, [b.id]: parseInt(e.target.value || "0", 10) }))}
+                    className="h-8 w-24 text-center"
+                  />
+                  <span className="text-xs text-muted-foreground">vekil</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div>
+            <Label className="text-xs">İlçe → Bölge Atamaları</Label>
+            <div className="grid gap-1 mt-2 max-h-80 overflow-y-auto">
+              {ilceler.map((ilce) => (
+                <div key={ilce.id} className="flex items-center gap-2">
+                  <span className="text-sm flex-1 truncate">{ilce.ad}</span>
+                  <select
+                    value={localAtama[ilce.id] ?? ""}
+                    onChange={(e) => setLocalAtama((p) => ({ ...p, [ilce.id]: e.target.value }))}
+                    className="h-8 rounded border bg-background px-2 text-xs"
+                  >
+                    <option value="">— Seçiniz —</option>
+                    {bolgeler.map((b) => (
+                      <option key={b.id} value={b.id}>{b.sira}. Bölge</option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>İptal</Button>
+          <Button onClick={save}>Kaydet</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
