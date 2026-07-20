@@ -550,15 +550,13 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       ulkeSumsByParti[o.parti_id] = (ulkeSumsByParti[o.parti_id] || 0) + (o.oy_sayisi || 0);
     });
 
-    const hesaplaIl = (ilId: string): VekilDagilimRow[] => {
-      const ids = ilSandikIds[ilId] ?? new Set<string>();
+    // Belirli bir sandık kümesi ve sandalye sayısı ile D'Hondt hesabı
+    const hesaplaCevre = (ids: Set<string>, sandalye: number): VekilDagilimRow[] => {
       const sumsByParti: Record<string, number> = {};
       oylarBySecim.forEach((o) => {
         if (!ids.has(o.sandik_id)) return;
         sumsByParti[o.parti_id] = (sumsByParti[o.parti_id] || 0) + (o.oy_sayisi || 0);
       });
-      const il = iller.find((x) => x.id === ilId);
-      const sandalye = Math.max(0, il?.milletvekili_sayisi || 0);
       const { rows } = computeMilletvekiliDagilimi(
         partilerForSecim as any,
         ittifaklarOfSecim,
@@ -569,10 +567,51 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       return rows;
     };
 
+    // Bir bölgenin sandık ID setini üret
+    const bolgeSandikIds = (bolgeId: string): Set<string> => {
+      const ilceIds = ilceBolgeler.filter((r) => r.bolge_id === bolgeId).map((r) => r.ilce_id);
+      const set = new Set<string>();
+      sandiklar.forEach((s) => {
+        const loc = sandikLoc[s.id];
+        if (loc && ilceIds.includes(loc.ilce_id)) set.add(s.id);
+      });
+      return set;
+    };
+
+    const hesaplaIl = (ilId: string): { rows: VekilDagilimRow[]; sandalye: number } => {
+      const ilBolge = bolgelerByIl[ilId] ?? [];
+      if (ilBolge.length > 1) {
+        // Çok bölgeli il: her bölgeyi ayrı D'Hondt'a sok, sonra topla
+        const acc = new Map<string, VekilDagilimRow>();
+        let toplamSand = 0;
+        ilBolge.forEach((b) => {
+          toplamSand += b.vekil_sayisi;
+          if (b.vekil_sayisi <= 0) return;
+          const rows = hesaplaCevre(bolgeSandikIds(b.id), b.vekil_sayisi);
+          rows.forEach((r) => {
+            const ex = acc.get(r.parti_id);
+            if (ex) { ex.oy += r.oy; ex.vekil += r.vekil; } else acc.set(r.parti_id, { ...r });
+          });
+        });
+        return { rows: Array.from(acc.values()), sandalye: toplamSand };
+      }
+      const il = iller.find((x) => x.id === ilId);
+      const sandalye = Math.max(0, il?.milletvekili_sayisi || 0);
+      return { rows: hesaplaCevre(ilSandikIds[ilId] ?? new Set(), sandalye), sandalye };
+    };
+
     if (seciliIlId) {
       const il = iller.find((x) => x.id === seciliIlId);
-      const sandalye = Math.max(0, il?.milletvekili_sayisi || 0);
-      const rows = hesaplaIl(seciliIlId);
+      const ilBolge = bolgelerByIl[seciliIlId] ?? [];
+      // Belirli bir bölge seçildiyse sadece o bölge
+      if (ilBolge.length > 1 && selectedBolgeId) {
+        const b = ilBolge.find((x) => x.id === selectedBolgeId);
+        if (b) {
+          const rows = hesaplaCevre(bolgeSandikIds(b.id), b.vekil_sayisi);
+          return { rows, toplamSandalye: b.vekil_sayisi, kapsamLabel: b.ad };
+        }
+      }
+      const { rows, sandalye } = hesaplaIl(seciliIlId);
       return { rows, toplamSandalye: sandalye, kapsamLabel: il?.ad ?? "" };
     }
 
@@ -580,8 +619,8 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
     const toplamRows = new Map<string, VekilDagilimRow>();
     let toplamSandalye = 0;
     iller.forEach((il) => {
-      toplamSandalye += Math.max(0, il.milletvekili_sayisi || 0);
-      const rows = hesaplaIl(il.id);
+      const { rows, sandalye } = hesaplaIl(il.id);
+      toplamSandalye += sandalye;
       rows.forEach((r) => {
         const ex = toplamRows.get(r.parti_id);
         if (ex) {
@@ -597,7 +636,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       .map((r) => ({ ...r, oran: totalOy > 0 ? (r.oy / totalOy) * 100 : 0, ittifak_oran: null, barajaTakildi: false }))
       .sort((a, b) => b.vekil - a.vekil || b.oy - a.oy);
     return { rows, toplamSandalye, kapsamLabel: "Türkiye Geneli" };
-  }, [isMilletvekili, seciliIlId, iller, ilSandikIds, oylarBySecim, partilerForSecim, ittifaklarOfSecim]);
+  }, [isMilletvekili, seciliIlId, selectedBolgeId, iller, ilSandikIds, oylarBySecim, partilerForSecim, ittifaklarOfSecim, bolgelerByIl, ilceBolgeler, sandiklar, sandikLoc]);
 
   // ===== Meclis (ilçe / il genel) koltuk dağılımı =====
   // secim === "meclis" + ilçe seçili → o ilçe için
