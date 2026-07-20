@@ -220,7 +220,7 @@ const SandikDuzenle = () => {
   const [ilce, setIlce] = useState<Ilce | null>(null);
   const [partiler, setPartiler] = useState<Parti[]>([]);
   const [kapsam, setKapsam] = useState<KapsamRow[]>([]);
-  const [adayDs, setAdayDs] = useState<{ adaylar: any[]; ittifaklar: any[]; adayPartileri: any[] }>({ adaylar: [], ittifaklar: [], adayPartileri: [] });
+  const [adayDs, setAdayDs] = useState<{ adaylar: any[]; ittifaklar: any[]; adayPartileri: any[]; ilceBolgeler?: any[] }>({ adaylar: [], ittifaklar: [], adayPartileri: [], ilceBolgeler: [] });
   const [step, setStep] = useState<SecimTuru>(turler[0]);
   useEffect(() => { setStep(turler[0]); }, [turler]);
   type FormState = { sonucId: string | null; kullanilan_oy: number; gecersiz_oy: number; oylar: Record<string, number> };
