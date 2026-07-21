@@ -41,7 +41,7 @@ const SandikListesi = () => {
   const reload = async () => {
     const [sa, so] = await Promise.all([
       supabase.from("sandiklar").select("*"),
-      supabase.from("sandik_sonuclari").select("*"),
+      supabase.from("sandik_sonuclari").select("*").range(0, 99999),
     ]);
     setSandiklar((sa.data ?? []) as any);
     setSonuclar((so.data ?? []) as any);
@@ -80,7 +80,7 @@ const SandikListesi = () => {
         supabase.from("ilceler").select("*"),
         supabase.from("okullar").select("*"),
         supabase.from("sandiklar").select("*"),
-        supabase.from("sandik_sonuclari").select("*"),
+        supabase.from("sandik_sonuclari").select("*").range(0, 99999),
         supabase.from("profiles").select("user_id, username, full_name"),
       ]);
       setIller((il.data ?? []) as any); setIlceler((ilc.data ?? []) as any); setOkullar((ok.data ?? []) as any);
