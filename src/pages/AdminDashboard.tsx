@@ -49,13 +49,13 @@ const useDataset = () => {
       supabase.from("ilceler").select("*"),
       supabase.from("okullar").select("*"),
       supabase.from("sandiklar").select("*"),
-      supabase.from("sandik_sonuclari").select("*"),
+      supabase.from("sandik_sonuclari").select("*").range(0, 99999),
       supabase.from("partiler").select("id, ad, kisaltma, renk, sira, logo_url, ittifak_id").order("sira"),
-      supabase.from("parti_oylari").select("*"),
+      supabase.from("parti_oylari").select("*").range(0, 99999),
       supabase.from("profiles").select("user_id, username, full_name"),
       supabase.from("adaylar").select("*").order("sira"),
       supabase.from("ittifaklar").select("*"),
-      supabase.from("aday_oylari").select("*"),
+      supabase.from("aday_oylari").select("*").range(0, 99999),
       supabase.from("ittifak_partileri" as any).select("*"),
     ]);
     setIller((il.data ?? []) as any); setIlceler((ilc.data ?? []) as any); setOkullar((ok.data ?? []) as any);
