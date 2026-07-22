@@ -12,6 +12,7 @@ import { useIlAdminIller } from "@/hooks/useIlAdminIller";
 import { groupByIttifak, IttifakGroupRow, IttifakPartiLink, decoratePartilerWithIttifak, ittifaklarForSecim, computeMilletvekiliDagilimi, ITTIFAK_BARAJ_YUZDE, VekilDagilimRow } from "@/lib/secimVeri";
 import ParlamentoChart from "@/components/ParlamentoChart";
 import { hesaplaMeclisDagilimi, KoltukSonuc } from "@/lib/meclis";
+import { fetchAllRows } from "@/lib/supabaseFetch";
 
 interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; ittifak_id?: string | null; }
 interface Aday { id: string; ad: string; foto_url: string | null; ittifak_id: string | null; bagimsiz: boolean; sira: number | null; secim_turu: string; kisaltma?: string | null; renk?: string | null; il_id?: string | null; }
@@ -93,14 +94,14 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       const [il, ilc, ok, sa, so, pa, oy, ad, it, ao, ip, ba, mk, bg, ibg] = await Promise.all([
         supabase.from("iller").select("id, ad, milletvekili_sayisi, buyuksehir, nufus").order("ad"),
         supabase.from("ilceler").select("id, ad, il_id"),
-        supabase.from("okullar").select("id, ad, ilce_id"),
-        supabase.from("sandiklar").select("id, okul_id, sandik_no, toplam_secmen"),
-        supabase.from("sandik_sonuclari").select("id, sandik_id, kullanilan_oy, gecersiz_oy, secim_turu").range(0, 99999),
+        fetchAllRows<Okul>((from, to) => supabase.from("okullar").select("id, ad, ilce_id").range(from, to) as any),
+        fetchAllRows<Sandik>((from, to) => supabase.from("sandiklar").select("id, okul_id, sandik_no, toplam_secmen").range(from, to) as any),
+        fetchAllRows<Sonuc>((from, to) => supabase.from("sandik_sonuclari").select("id, sandik_id, kullanilan_oy, gecersiz_oy, secim_turu").range(from, to) as any),
         supabase.from("partiler").select("id, ad, kisaltma, renk, sira, ittifak_id").order("sira"),
-        supabase.from("parti_oylari").select("id, sandik_id, parti_id, oy_sayisi, secim_turu").range(0, 99999),
+        fetchAllRows<Oy>((from, to) => supabase.from("parti_oylari").select("id, sandik_id, parti_id, oy_sayisi, secim_turu").range(from, to) as any),
         supabase.from("adaylar").select("*").order("sira"),
         supabase.from("ittifaklar").select("*"),
-        supabase.from("aday_oylari").select("id, sandik_id, aday_id, oy_sayisi, secim_turu").range(0, 99999),
+        fetchAllRows<AdayOy>((from, to) => supabase.from("aday_oylari").select("id, sandik_id, aday_id, oy_sayisi, secim_turu").range(from, to) as any),
         supabase.from("ittifak_partileri" as any).select("*"),
         supabase.from("belediye_adaylari" as any).select("*"),
         supabase.from("meclis_kapasite").select("id, secim_turu, il_id, ilce_id, toplam_uye, kontenjan, manuel"),
@@ -109,14 +110,14 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       ]);
       setIller((il.data ?? []) as any);
       setIlceler((ilc.data ?? []) as any);
-      setOkullar((ok.data ?? []) as any);
-      setSandiklar((sa.data ?? []) as any);
-      setSonuclar((so.data ?? []) as any);
+      setOkullar(ok as any);
+      setSandiklar(sa as any);
+      setSonuclar(so as any);
       setPartiler((pa.data ?? []) as any);
-      setOylar((oy.data ?? []) as any);
+      setOylar(oy as any);
       setAdaylar((ad.data ?? []) as any);
       setIttifaklar((it.data ?? []) as any);
-      setAdayOylari((ao.data ?? []) as any);
+      setAdayOylari(ao as any);
       setIttifakPartileri((ip.data ?? []) as any);
       setBelediyeAdaylari((ba.data ?? []) as any);
       setMeclisKap((mk.data ?? []) as any);
