@@ -395,9 +395,9 @@ const AdminDashboard = () => {
     if (!otherEnabled && viewMode !== activeMode) setViewMode(activeMode);
   }, [otherEnabled, viewMode, activeMode]);
   const nav = [
-    { to: "/admin", label: "Özet" },
+    { to: "/admin", label: "Detaylı Görünüm" },
+    { to: "/admin/ozet", label: "Özet" },
     { to: "/admin/sandiklar", label: "Sandık Verileri" },
-    { to: "/admin/detayli", label: "Detaylı Görünüm" },
     { to: "/admin/kiyaslama", label: "Kıyaslama" },
   ];
   return (
@@ -421,9 +421,10 @@ const AdminDashboard = () => {
         </div>
       )}
       <Routes>
-        <Route index element={<Ozet viewMode={viewMode} />} />
+        <Route index element={<DetayliGorunum viewMode={viewMode} />} />
+        <Route path="ozet" element={<Ozet viewMode={viewMode} />} />
         <Route path="sandiklar" element={<SandikListesi viewMode={viewMode} />} />
-        <Route path="detayli" element={<DetayliGorunum viewMode={viewMode} />} />
+        <Route path="detayli" element={<Navigate to="/admin" replace />} />
         <Route path="kiyaslama" element={<Kiyaslama viewMode={viewMode} />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Routes>
