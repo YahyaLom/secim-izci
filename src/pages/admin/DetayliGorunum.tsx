@@ -81,6 +81,10 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
   const [ilceGeo, setIlceGeo] = useState<any>(null);
   const [ilceGeoLoading, setIlceGeoLoading] = useState(false);
   const [hoverIlceId, setHoverIlceId] = useState<string | null>(null);
+  // İlçe haritası zoom/pan durumu
+  const [ilceZoom, setIlceZoom] = useState(1);
+  const [ilcePan, setIlcePan] = useState({ x: 0, y: 0 });
+  const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
 
   const turler = useMemo(() => turleriForMode(viewMode), [viewMode]);
   const [secim, setSecim] = useState<SecimTuru>(turler[0]);
@@ -462,6 +466,8 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
 
   // Reset ilçe seçimi il değişince
   useEffect(() => { setSeciliIlceId(null); }, [seciliIlId]);
+  // İl değişince zoom sıfırla
+  useEffect(() => { setIlceZoom(1); setIlcePan({ x: 0, y: 0 }); }, [seciliIlId]);
 
   const seciliIlAgg = useMemo(() => {
     if (!seciliIlId) return null;
