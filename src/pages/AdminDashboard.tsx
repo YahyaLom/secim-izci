@@ -59,7 +59,7 @@ const useDataset = () => {
       fetchAllRows<AdayOy>((from, to) => supabase.from("aday_oylari").select("*").range(from, to) as any),
       supabase.from("ittifak_partileri" as any).select("*"),
     ]);
-    setIller((il.data ?? []) as any); setIlceler((ilc.data ?? []) as any); setOkullar((ok.data ?? []) as any);
+    setIller((il.data ?? []) as any); setIlceler((ilc.data ?? []) as any); setOkullar(ok as any);
     setSandiklar(sa as any); setSonuclar(so as any);
     setPartiler((pa.data ?? []) as any); setOylar(oy as any);
     setAdaylar((ad.data ?? []) as any); setIttifaklar((it.data ?? []) as any); setAdayOylari(ao as any);
