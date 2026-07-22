@@ -4,6 +4,7 @@ import DetayliGorunum from "@/pages/admin/DetayliGorunum";
 import { Card, CardContent } from "@/components/ui/card";
 import { Activity, GitCompareArrows, Users, Vote } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/supabaseFetch";
 
 const Kiyaslama = ({ viewMode = "yerel" }: { viewMode?: AppMode }) => {
   const [stats, setStats] = useState<{ toplamSandik: number; girilen: number; tSecmen: number; kullanilan: number } | null>(null);
@@ -11,11 +12,11 @@ const Kiyaslama = ({ viewMode = "yerel" }: { viewMode?: AppMode }) => {
   useEffect(() => {
     (async () => {
       const [sa, so] = await Promise.all([
-        supabase.from("sandiklar").select("id, toplam_secmen"),
-        supabase.from("sandik_sonuclari").select("sandik_id, kullanilan_oy"),
+        fetchAllRows<{ id: string; toplam_secmen: number }>((from, to) => supabase.from("sandiklar").select("id, toplam_secmen").range(from, to) as any),
+        fetchAllRows<{ sandik_id: string; kullanilan_oy: number }>((from, to) => supabase.from("sandik_sonuclari").select("sandik_id, kullanilan_oy").range(from, to) as any),
       ]);
-      const sandiklar = (sa.data ?? []) as { id: string; toplam_secmen: number }[];
-      const sonuclar = (so.data ?? []) as { sandik_id: string; kullanilan_oy: number }[];
+      const sandiklar = sa;
+      const sonuclar = so;
       const tSecmen = sandiklar.reduce((a, s) => a + (s.toplam_secmen || 0), 0);
       const girilenSet = new Set<string>();
       let kullanilan = 0;

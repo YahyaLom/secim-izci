@@ -16,6 +16,7 @@ import { useIlAdminIller } from "@/hooks/useIlAdminIller";
 import { groupByIttifak, IttifakPartiLink, decoratePartilerWithIttifak, ittifaklarForSecim } from "@/lib/secimVeri";
 import DetayliGorunum from "@/pages/admin/DetayliGorunum";
 import Kiyaslama from "@/pages/admin/Kiyaslama";
+import { fetchAllRows } from "@/lib/supabaseFetch";
 
 interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; logo_url?: string | null; }
 interface PartiWithIttifak extends Parti { ittifak_id?: string | null; }
@@ -47,24 +48,24 @@ const useDataset = () => {
     const [il, ilc, ok, sa, so, pa, oy, pr, ad, it, ao, ip] = await Promise.all([
       supabase.from("iller").select("*").order("plaka"),
       supabase.from("ilceler").select("*"),
-      supabase.from("okullar").select("*"),
-      supabase.from("sandiklar").select("*"),
-      supabase.from("sandik_sonuclari").select("*").range(0, 99999),
+      fetchAllRows<Okul>((from, to) => supabase.from("okullar").select("*").range(from, to) as any),
+      fetchAllRows<Sandik>((from, to) => supabase.from("sandiklar").select("*").range(from, to) as any),
+      fetchAllRows<Sonuc>((from, to) => supabase.from("sandik_sonuclari").select("*").range(from, to) as any),
       supabase.from("partiler").select("id, ad, kisaltma, renk, sira, logo_url, ittifak_id").order("sira"),
-      supabase.from("parti_oylari").select("*").range(0, 99999),
-      supabase.from("profiles").select("user_id, username, full_name"),
+      fetchAllRows<Oy>((from, to) => supabase.from("parti_oylari").select("*").range(from, to) as any),
+      fetchAllRows<{ user_id: string; username: string; full_name: string | null }>((from, to) => supabase.from("profiles").select("user_id, username, full_name").range(from, to) as any),
       supabase.from("adaylar").select("*").order("sira"),
       supabase.from("ittifaklar").select("*"),
-      supabase.from("aday_oylari").select("*").range(0, 99999),
+      fetchAllRows<AdayOy>((from, to) => supabase.from("aday_oylari").select("*").range(from, to) as any),
       supabase.from("ittifak_partileri" as any).select("*"),
     ]);
-    setIller((il.data ?? []) as any); setIlceler((ilc.data ?? []) as any); setOkullar((ok.data ?? []) as any);
-    setSandiklar((sa.data ?? []) as any); setSonuclar((so.data ?? []) as any);
-    setPartiler((pa.data ?? []) as any); setOylar((oy.data ?? []) as any);
-    setAdaylar((ad.data ?? []) as any); setIttifaklar((it.data ?? []) as any); setAdayOylari((ao.data ?? []) as any);
+    setIller((il.data ?? []) as any); setIlceler((ilc.data ?? []) as any); setOkullar(ok as any);
+    setSandiklar(sa as any); setSonuclar(so as any);
+    setPartiler((pa.data ?? []) as any); setOylar(oy as any);
+    setAdaylar((ad.data ?? []) as any); setIttifaklar((it.data ?? []) as any); setAdayOylari(ao as any);
     setIttifakPartileri((ip.data ?? []) as any);
     const map: Record<string, any> = {};
-    (pr.data ?? []).forEach((p: any) => { map[p.user_id] = { username: p.username, full_name: p.full_name }; });
+    pr.forEach((p: any) => { map[p.user_id] = { username: p.username, full_name: p.full_name }; });
     setProfiles(map);
   };
   useEffect(() => { reload(); }, []);

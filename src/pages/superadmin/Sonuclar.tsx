@@ -15,6 +15,7 @@ import {
 import { SECIM_TURLERI, SecimTuru, secimLabel, secimKisa, partilerForSandik, KapsamRow, turleriForMode } from "@/lib/secim";
 import { useAppMode } from "@/hooks/useAppMode";
 import { loadAdayDataset, votablesForSandik, fetchOylarMap, upsertOy, VotableItem } from "@/lib/secimVeri";
+import { fetchAllRows } from "@/lib/supabaseFetch";
 
 interface Parti { id: string; ad: string; kisaltma: string | null; renk: string | null; sira: number | null; logo_url?: string | null; }
 interface Il { id: string; ad: string; }
@@ -40,11 +41,11 @@ const SandikListesi = () => {
 
   const reload = async () => {
     const [sa, so] = await Promise.all([
-      supabase.from("sandiklar").select("*"),
-      supabase.from("sandik_sonuclari").select("*").range(0, 99999),
+      fetchAllRows<Sandik>((from, to) => supabase.from("sandiklar").select("*").range(from, to) as any),
+      fetchAllRows<Sonuc>((from, to) => supabase.from("sandik_sonuclari").select("*").range(from, to) as any),
     ]);
-    setSandiklar((sa.data ?? []) as any);
-    setSonuclar((so.data ?? []) as any);
+    setSandiklar(sa as any);
+    setSonuclar(so as any);
   };
 
   const handleReset = async () => {
@@ -78,15 +79,15 @@ const SandikListesi = () => {
       const [il, ilc, ok, sa, so, pr] = await Promise.all([
         supabase.from("iller").select("*").order("plaka"),
         supabase.from("ilceler").select("*"),
-        supabase.from("okullar").select("*"),
-        supabase.from("sandiklar").select("*"),
-        supabase.from("sandik_sonuclari").select("*").range(0, 99999),
-        supabase.from("profiles").select("user_id, username, full_name"),
+        fetchAllRows<Okul>((from, to) => supabase.from("okullar").select("*").range(from, to) as any),
+        fetchAllRows<Sandik>((from, to) => supabase.from("sandiklar").select("*").range(from, to) as any),
+        fetchAllRows<Sonuc>((from, to) => supabase.from("sandik_sonuclari").select("*").range(from, to) as any),
+        fetchAllRows<{ user_id: string; username: string; full_name: string | null }>((from, to) => supabase.from("profiles").select("user_id, username, full_name").range(from, to) as any),
       ]);
-      setIller((il.data ?? []) as any); setIlceler((ilc.data ?? []) as any); setOkullar((ok.data ?? []) as any);
-      setSandiklar((sa.data ?? []) as any); setSonuclar((so.data ?? []) as any);
+      setIller((il.data ?? []) as any); setIlceler((ilc.data ?? []) as any); setOkullar(ok as any);
+      setSandiklar(sa as any); setSonuclar(so as any);
       const map: Record<string, any> = {};
-      (pr.data ?? []).forEach((p: any) => { map[p.user_id] = { username: p.username, full_name: p.full_name }; });
+      pr.forEach((p: any) => { map[p.user_id] = { username: p.username, full_name: p.full_name }; });
       setProfiles(map);
     })();
   }, []);
