@@ -871,27 +871,58 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
               </div>
             ) : ilceGeo && ilceMapPaths.length > 0 ? (
               <div className="relative">
-                <svg viewBox={ilceMap.viewBox} className="w-full h-auto max-h-[640px] mx-auto block" preserveAspectRatio="xMidYMid meet">
+                <div className="absolute top-2 left-2 z-10 flex flex-col gap-1 bg-card/90 backdrop-blur border rounded-md p-1 shadow-sm">
+                  <button type="button" className="w-7 h-7 text-sm font-bold hover:bg-muted rounded"
+                    onClick={() => setIlceZoom((z) => Math.min(6, z * 1.4))} title="Yakınlaştır">+</button>
+                  <button type="button" className="w-7 h-7 text-sm font-bold hover:bg-muted rounded"
+                    onClick={() => setIlceZoom((z) => Math.max(1, z / 1.4))} title="Uzaklaştır">−</button>
+                  <button type="button" className="w-7 h-7 text-[10px] hover:bg-muted rounded"
+                    onClick={() => { setIlceZoom(1); setIlcePan({ x: 0, y: 0 }); }} title="Sıfırla">⟳</button>
+                </div>
+                <svg viewBox={ilceMap.viewBox}
+                  className="w-full h-auto max-h-[640px] mx-auto block select-none"
+                  preserveAspectRatio="xMidYMid meet"
+                  style={{ cursor: dragRef.current ? "grabbing" : "grab" }}
+                  onWheel={(e) => {
+                    e.preventDefault();
+                    const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+                    setIlceZoom((z) => Math.min(6, Math.max(1, z * factor)));
+                  }}
+                  onMouseDown={(e) => {
+                    dragRef.current = { startX: e.clientX, startY: e.clientY, origX: ilcePan.x, origY: ilcePan.y };
+                  }}
+                  onMouseMove={(e) => {
+                    if (!dragRef.current) return;
+                    const dx = e.clientX - dragRef.current.startX;
+                    const dy = e.clientY - dragRef.current.startY;
+                    setIlcePan({ x: dragRef.current.origX + dx, y: dragRef.current.origY + dy });
+                  }}
+                  onMouseUp={() => { dragRef.current = null; }}
+                  onMouseLeave={() => { dragRef.current = null; setHoverIlceId(null); }}
+                >
                   <defs>
                     <pattern id="noDataIlce" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
                       <rect width="6" height="6" fill="hsl(var(--muted))" />
                       <line x1="0" y1="0" x2="0" y2="6" stroke="hsl(var(--muted-foreground)/0.25)" strokeWidth="1" />
                     </pattern>
                   </defs>
+                  <g transform={`translate(${ilcePan.x} ${ilcePan.y}) scale(${ilceZoom})`}>
                   {ilceMapPaths.map((p) => {
                     const fill = p.row?.veri && p.row.winner ? p.row.winner.renk || "hsl(var(--primary))" : "url(#noDataIlce)";
                     const isHover = hoverIlceId && p.ilce?.id === hoverIlceId;
                     const isSelected = seciliIlceId && p.ilce?.id === seciliIlceId;
+                    const bolgeOfIlce = p.ilce ? ilceBolgeMap[p.ilce.id] : undefined;
+                    const outOfBolge = isCokBolgeli && selectedBolgeId && bolgeOfIlce !== selectedBolgeId;
                     return (
                       <path key={p.idx} d={p.d}
-                        fill={fill}
+                        fill={outOfBolge ? "hsl(var(--muted))" : fill}
                         stroke={isSelected ? "hsl(var(--primary))" : isHover ? "hsl(var(--foreground))" : "hsl(var(--background))"}
-                        strokeWidth={isSelected ? 2 : isHover ? 1.5 : 0.6}
-                        opacity={p.row?.veri ? (0.55 + Math.min(0.45, ((p.row.oran || 0) / 100) * 0.9)) : 1}
-                        className="cursor-pointer transition-opacity"
-                        onMouseEnter={() => p.ilce && setHoverIlceId(p.ilce.id)}
+                        strokeWidth={(isSelected ? 2 : isHover ? 1.5 : 0.6) / ilceZoom}
+                        opacity={outOfBolge ? 0.18 : (p.row?.veri ? (0.55 + Math.min(0.45, ((p.row.oran || 0) / 100) * 0.9)) : 1)}
+                        className={outOfBolge ? "cursor-not-allowed" : "cursor-pointer transition-opacity"}
+                        onMouseEnter={() => { if (!outOfBolge && p.ilce) setHoverIlceId(p.ilce.id); }}
                         onMouseLeave={() => setHoverIlceId(null)}
-                        onClick={() => p.ilce && setSeciliIlceId(p.ilce.id === seciliIlceId ? null : p.ilce.id)}
+                        onClick={() => { if (!outOfBolge && p.ilce) setSeciliIlceId(p.ilce.id === seciliIlceId ? null : p.ilce.id); }}
                       />
                     );
                   })}
@@ -900,6 +931,8 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
                     if (!p.centroid || !isFinite(p.centroid[0])) return null;
                     const label = p.ilce?.ad ?? p.name ?? "";
                     if (!label) return null;
+                    const bolgeOfIlce = p.ilce ? ilceBolgeMap[p.ilce.id] : undefined;
+                    const outOfBolge = isCokBolgeli && selectedBolgeId && bolgeOfIlce !== selectedBolgeId;
                     return (
                       <text
                         key={`ilce-lbl-${p.idx}`}
@@ -908,13 +941,14 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
                         textAnchor="middle"
                         dominantBaseline="middle"
                         className="pointer-events-none select-none"
+                        opacity={outOfBolge ? 0.25 : 1}
                         style={{
-                          fontSize: 9,
+                          fontSize: 9 / ilceZoom,
                           fontWeight: 600,
                           fill: "hsl(var(--foreground))",
                           paintOrder: "stroke",
                           stroke: "hsl(var(--background))",
-                          strokeWidth: 2.2,
+                          strokeWidth: 2.2 / ilceZoom,
                           strokeLinejoin: "round",
                         }}
                       >
@@ -922,6 +956,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
                       </text>
                     );
                   })}
+                  </g>
                 </svg>
                 {hoverIlceId && hoverIlceRow && (
                   <div className="absolute top-2 right-2 bg-card/95 backdrop-blur border rounded-lg shadow-lg p-3 text-xs min-w-[200px] pointer-events-none">
