@@ -7,7 +7,8 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { Loader2, Shield, Vote } from "lucide-react";
+import { Loader2, Shield } from "lucide-react";
+import anahtarLogo from "@/assets/anahtar-parti-logo.png.asset.json";
 
 const Giris = () => {
   const { loginWithUsername, loginSuperadmin, user, role, loading } = useAuth();
@@ -44,11 +45,17 @@ const Giris = () => {
     <div className="min-h-screen flex items-center justify-center p-4 gradient-hero">
       <Card className="w-full max-w-md shadow-elegant">
         <CardHeader className="text-center">
-          <div className="w-14 h-14 mx-auto rounded-xl gradient-accent flex items-center justify-center mb-3">
-            <Vote className="w-7 h-7 text-accent-foreground" />
+          <div className="w-20 h-20 mx-auto rounded-2xl bg-background flex items-center justify-center mb-3 shadow-soft p-2">
+            <img
+              src={anahtarLogo.url}
+              alt="Anahtar Parti logosu"
+              width={160}
+              height={160}
+              className="w-full h-full object-contain"
+            />
           </div>
-          <CardTitle className="text-2xl">Seçim Takip Girişi</CardTitle>
-          <CardDescription>Rolünüze uygun sekmeyi seçin</CardDescription>
+          <CardTitle className="text-2xl">Anahtar Parti Seçim Takip</CardTitle>
+          <CardDescription>Teşkilat girişinize uygun sekmeyi seçin</CardDescription>
         </CardHeader>
         <CardContent>
           <Tabs defaultValue="kullanici">
