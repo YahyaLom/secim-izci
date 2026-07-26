@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Pencil, Plus, Trash2, Upload, ImageIcon, Globe, MapPin } from "lucide-react";
 import { SECIM_TURLERI, PARTI_OYU_TURLERI, SecimTuru, secimKisa, KapsamRow } from "@/lib/secim";
+import { InfoPanel } from "@/components/InfoPanel";
 
 // Partiler için: yerel türler + milletvekili (cumhurbaşkanlığı aday oyudur, parti kapsamı yok)
 const PARTI_TURLERI = SECIM_TURLERI.filter((t) => PARTI_OYU_TURLERI.includes(t.value));
@@ -113,6 +114,20 @@ const Partiler = () => {
 
   return (
     <div className="space-y-4">
+      <InfoPanel title="Partiler sayfası — neler yapabilirsiniz?">
+        <p>
+          Bu sayfada seçimde yer alacak <strong>partileri</strong> tanımlar, düzenler ve
+          hangi seçim türlerinde / hangi bölgelerde oy alacağını belirlersiniz.
+        </p>
+        <ul>
+          <li><strong>Parti Adı / Kısaltma:</strong> Sandık girişinde ve sonuç ekranlarında görünen isim.</li>
+          <li><strong>Renk:</strong> Harita ve grafiklerde bu partiyi temsil eden ana renk. Parti önde olduğu illerde bu renk kullanılır.</li>
+          <li><strong>Sıra:</strong> Listelerde görüntülenme sırası (küçük sayı önce gelir).</li>
+          <li><strong>Logo (max 300 KB):</strong> Sandık ve sonuç ekranlarındaki parti rozetinde gösterilir.</li>
+          <li><strong>Seçim Kapsamı (Globe simgesi):</strong> Her seçim türü için ayrı belirlenir. "Tüm Türkiye" açıksa parti 81 ilin tamamında oy alabilir; kapalıysa yalnızca seçtiğiniz il/ilçelerdeki sandıklarda görünür.</li>
+          <li><strong>Yeni parti</strong> eklendiğinde 4 seçim türü (3 yerel + milletvekili) için otomatik olarak Türkiye geneli kapsama alınır; sonradan daraltabilirsiniz.</li>
+        </ul>
+      </InfoPanel>
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h2 className="text-xl sm:text-2xl font-semibold">Partiler</h2>
         <Dialog open={open} onOpenChange={setOpen}>
