@@ -4,7 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { BarChart3, Shield, Users, MapPin } from "lucide-react";
-import anahtarLogo from "@/assets/anahtar-parti-logo.png.asset.json";
+import anahtarLogo from "@/assets/anahtar-parti-logo-beyaz.svg.asset.json";
 
 const Index = () => {
   const { user, role, loading } = useAuth();

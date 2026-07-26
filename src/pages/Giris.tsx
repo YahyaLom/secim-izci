@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { Loader2, Shield } from "lucide-react";
-import anahtarLogo from "@/assets/anahtar-parti-logo.png.asset.json";
+import anahtarLogo from "@/assets/anahtar-parti-logo-renkli.svg.asset.json";
 
 const Giris = () => {
   const { loginWithUsername, loginSuperadmin, user, role, loading } = useAuth();
