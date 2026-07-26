@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { useAppMode } from "@/hooks/useAppMode";
 import { AppMode, modeLabel } from "@/lib/secim";
 import { Vote, Landmark } from "lucide-react";
+import { InfoPanel } from "@/components/InfoPanel";
 
 const Ayarlar = () => {
   const { user } = useAuth();
@@ -69,6 +70,31 @@ const Ayarlar = () => {
   return (
     <div className="max-w-2xl space-y-4">
       <h2 className="text-2xl font-semibold">Ayarlar</h2>
+
+      <InfoPanel title="Ayarlar sayfası — bu ayarlar ne yapar?">
+        <ul>
+          <li>
+            <strong>Aktif Mod:</strong> Müşahit ve okul yöneticisi ekranlarında görünen tek moddur.
+            Aynı anda tek bir seçim yürütülür (Yerel <em>veya</em> Genel). Modu değiştirmek verileri silmez;
+            diğer modun verileri arşivde kalır ve admin panelinden görüntülenebilir.
+          </li>
+          <li>
+            <strong>Yerel Seçim:</strong> İl Belediye / İlçe Belediye / İlçe Meclisi
+            (büyükşehir olmayan illerde ayrıca İl Genel Meclisi) oyları girilir.
+          </li>
+          <li>
+            <strong>Genel Seçim:</strong> Cumhurbaşkanlığı ve Milletvekili oyları girilir.
+          </li>
+          <li>
+            <strong>Mod anahtarı kapalıysa:</strong> O mod hem müşahitler hem adminler için gizlenir.
+            Kapatmadan önce diğer modun aktif olduğundan emin olun.
+          </li>
+          <li>
+            <strong>Süperadmin Şifresi:</strong> Bu paneli açan gizli hesabın şifresi.
+            Değiştirdikten sonra kullanıcılara bildirmeyi unutmayın.
+          </li>
+        </ul>
+      </InfoPanel>
 
       <Card>
         <CardHeader>
