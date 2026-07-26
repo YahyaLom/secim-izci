@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import anahtarLogo from "@/assets/anahtar-parti-logo-beyaz.svg.asset.json";
+import anahtarLogo from "@/assets/anahtar-parti-logo-renkli.svg.asset.json";
 
 const Index = () => {
   const { user, role, loading } = useAuth();
