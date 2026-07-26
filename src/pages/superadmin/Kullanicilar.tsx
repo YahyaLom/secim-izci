@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { Eye, EyeOff, Lock, Plus, RotateCcw, Trash2, Search, Building2, MapPin } from "lucide-react";
+import { InfoPanel } from "@/components/InfoPanel";
 
 type AppRoleClient = "superadmin" | "admin" | "il_admin" | "musahit" | "musahit_yonetici";
 
