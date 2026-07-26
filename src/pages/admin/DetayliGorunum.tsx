@@ -525,12 +525,12 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
   const milletvekiliGroups = useMemo<IttifakGroupRow[] | null>(() => {
     if (!isMilletvekili) return null;
     let ids: Set<string>;
-    if (isCokBolgeli && selectedBolgeId) {
+    if (seciliIlceId) {
+      const okulIds = okullar.filter((o) => o.ilce_id === seciliIlceId).map((o) => o.id);
+      ids = new Set(sandiklar.filter((s) => okulIds.includes(s.okul_id)).map((s) => s.id));
+    } else if (isCokBolgeli && selectedBolgeId) {
       const ilceIds = ilceBolgeler.filter((r) => r.bolge_id === selectedBolgeId).map((r) => r.ilce_id);
       const okulIds = okullar.filter((o) => ilceIds.includes(o.ilce_id)).map((o) => o.id);
-      ids = new Set(sandiklar.filter((s) => okulIds.includes(s.okul_id)).map((s) => s.id));
-    } else if (seciliIlceId) {
-      const okulIds = okullar.filter((o) => o.ilce_id === seciliIlceId).map((o) => o.id);
       ids = new Set(sandiklar.filter((s) => okulIds.includes(s.okul_id)).map((s) => s.id));
     } else if (seciliIlId) {
       ids = ilSandikIds[seciliIlId] ?? new Set();
