@@ -44,6 +44,7 @@ const App = () => (
             <Routes>
               <Route path="/" element={<Index />} />
               <Route path="/giris" element={<Giris />} />
+              <Route path="/giris/superadmin" element={<Giris />} />
               <Route path="/anasayfa" element={<RoleHome />} />
               <Route path="/superadmin/*" element={
                 <ProtectedRoute roles={["superadmin"]}><SuperadminPanel /></ProtectedRoute>
