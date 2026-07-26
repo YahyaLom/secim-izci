@@ -7,8 +7,8 @@ import { partilerForSandik, YEREL_TURLERI } from "@/lib/secim";
  * Aday durumunda renk = ittifak rengi, logo_url = aday foto.
  */
 export interface VotableItem {
-  id: string;            // parti.id (yerel) veya aday.id (genel)
-  kind: "parti" | "aday";
+  id: string;            // parti.id (yerel) / aday.id (genel) / `ittifak:<uuid>` (milletvekili ittifak ortak oyu)
+  kind: "parti" | "aday" | "ittifak";
   ad: string;
   kisaltma: string | null;
   renk: string | null;
@@ -50,6 +50,20 @@ export interface IlceBolge { ilce_id: string; bolge_id: string; }
 
 export const partiToVotable = (p: Parti): VotableItem => ({
   id: p.id, kind: "parti", ad: p.ad, kisaltma: p.kisaltma, renk: p.renk, logo_url: p.logo_url,
+});
+
+/**
+ * İttifakı milletvekili pusulasında "ortak oy" satırı olarak temsil eden VotableItem üretir.
+ * id = `ittifak:<uuid>` — parti/aday id'leriyle çakışmasın diye önek konur.
+ */
+export const ittifakToVotable = (i: { id: string; ad: string; kisaltma: string | null; renk: string | null }): VotableItem => ({
+  id: `ittifak:${i.id}`,
+  kind: "ittifak",
+  ad: `${i.ad} · Ortak Oy`,
+  kisaltma: i.kisaltma,
+  renk: i.renk || "#3b82f6",
+  logo_url: null,
+  ittifak_ad: i.ad,
 });
 
 export const adayToVotable = (
@@ -95,6 +109,8 @@ export const votablesForSandik = (
     ilce_id: string | null;
     /** Sandığın ilçesinin bağlı olduğu bölge (çok bölgeli illerde). Diğer illerde null. */
     bolge_id?: string | null;
+    /** İttifak-parti junction — milletvekili için ittifak ortak oy satırı üretmekte kullanılır. */
+    ittifakPartileri?: IttifakPartiLink[];
   },
 ): VotableItem[] => {
   if (tur === "cumhurbaskanligi") {
@@ -119,7 +135,21 @@ export const votablesForSandik = (
           .sort((a, b) => (a.sira ?? 0) - (b.sira ?? 0))
           .map((a) => adayToVotable(a, ctx.ittifaklar, ctx.partiler, ctx.adayPartileri))
       : [];
-    return [...partiVotables, ...bagimsizAdaylar];
+    // İttifak ortak oy satırları — sadece bu sandıkta ≥2 üye partisi görünen ittifaklar için
+    let ittifakVotables: VotableItem[] = [];
+    if (ctx.ittifakPartileri && ctx.ittifakPartileri.length > 0) {
+      const partiIds = new Set(partiVotables.map((p) => p.id));
+      const uyeCount: Record<string, number> = {};
+      ctx.ittifakPartileri.forEach((l) => {
+        if (l.secim_turu !== "milletvekili") return;
+        if (!partiIds.has(l.parti_id)) return;
+        uyeCount[l.ittifak_id] = (uyeCount[l.ittifak_id] || 0) + 1;
+      });
+      ittifakVotables = ctx.ittifaklar
+        .filter((i) => (uyeCount[i.id] || 0) >= 2)
+        .map(ittifakToVotable);
+    }
+    return [...partiVotables, ...ittifakVotables, ...bagimsizAdaylar];
   }
   return partilerForSandik(ctx.partiler, ctx.kapsam, tur, ctx.il_id, ctx.ilce_id).map(partiToVotable);
 };
@@ -147,6 +177,11 @@ export const fetchOylarMap = async (sandik_id: string, tur: SecimTuru): Promise<
       .from("aday_oylari").select("aday_id, oy_sayisi")
       .eq("sandik_id", sandik_id).eq("secim_turu", "milletvekili" as any);
     (aoy ?? []).forEach((r: any) => { out[r.aday_id] = r.oy_sayisi; });
+    // İttifak ortak oyları — key: `ittifak:<uuid>`
+    const { data: ioy } = await supabase
+      .from("ittifak_oylari" as any).select("ittifak_id, oy_sayisi")
+      .eq("sandik_id", sandik_id).eq("secim_turu", "milletvekili");
+    (ioy ?? []).forEach((r: any) => { out[`ittifak:${r.ittifak_id}`] = r.oy_sayisi; });
   }
   return out;
 };
@@ -157,8 +192,18 @@ export const upsertOy = async (
   tur: SecimTuru,
   votable_id: string,
   oy_sayisi: number,
-  kind: "parti" | "aday" = "parti",
+  kind: "parti" | "aday" | "ittifak" = "parti",
 ) => {
+  if (kind === "ittifak") {
+    const ittifak_id = votable_id.startsWith("ittifak:") ? votable_id.slice("ittifak:".length) : votable_id;
+    const { data: ex } = await supabase
+      .from("ittifak_oylari" as any).select("id")
+      .eq("sandik_id", sandik_id).eq("ittifak_id", ittifak_id).eq("secim_turu", tur as any).maybeSingle();
+    if (ex) return supabase.from("ittifak_oylari" as any).update({ oy_sayisi }).eq("id", (ex as any).id);
+    return supabase.from("ittifak_oylari" as any).insert({
+      sandik_id, ittifak_id, oy_sayisi, secim_turu: tur as any,
+    });
+  }
   if (tur === "cumhurbaskanligi" || kind === "aday") {
     const { data: ex } = await supabase
       .from("aday_oylari").select("id")
