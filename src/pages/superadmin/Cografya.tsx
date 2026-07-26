@@ -222,6 +222,18 @@ const Cografya = () => {
     const toplamNufus = iller.reduce((a, i) => a + (i.nufus || 0), 0);
     return (
       <div className="space-y-4">
+        <InfoPanel title="İller sayfası — değerler ne anlama geliyor?">
+          <p>Türkiye'nin 81 ili. Her satırdaki alanlar:</p>
+          <ul>
+            <li><strong>Plaka rozeti:</strong> İlin plaka numarası. Adına tıklayınca ilçelere geçilir.</li>
+            <li><strong>BŞ anahtarı:</strong> "Büyükşehir" mi? Açıksa yerel seçimde <strong>3 başlık</strong> (Büyükşehir Belediye + İlçe Belediye + İlçe Meclisi), kapalıysa <strong>4 başlık</strong> (İl Belediye + İlçe Belediye + İlçe Meclisi + İl Genel Meclisi) girilir.</li>
+            <li><strong>Nüfus:</strong> İlin toplam nüfusu. İl vekil sayısını ve yerel meclis üye sayılarını hesaplarken kullanılır.</li>
+            <li><strong>Milletvekili sayısı:</strong> Genel seçimde o ilden çıkacak toplam vekil (YSK'nın belirlediği).</li>
+            <li><strong>Harita simgesi:</strong> Yalnızca çok bölgeli iller (İstanbul/Ankara/İzmir/Bursa) için görünür; seçim bölgelerini düzenler.</li>
+            <li><strong>Toplam MV rozeti:</strong> 81 ilin milletvekili toplamı (600 olmalı).</li>
+            <li><strong>"Meclis Üye Sayılarını Hesapla":</strong> İlçe nüfuslarına göre tüm ilçe meclisleri ve il genel meclisi otomatik günceller. Elle girdiğiniz (manuel) değerler korunur.</li>
+          </ul>
+        </InfoPanel>
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h2 className="text-2xl font-semibold">İller (81)</h2>
           <div className="flex gap-2 flex-wrap items-center">
@@ -305,6 +317,15 @@ const Cografya = () => {
     const ilMeclisKap = selIl ? kapasiteByKey[`il_meclis:${selIl.id}:`] : undefined;
     return (
       <div className="space-y-4">
+        <InfoPanel title="İlçeler sayfası — değerler ne anlama geliyor?">
+          <ul>
+            <li><strong>Nüfus:</strong> İlçenin nüfusu. Meclis üye sayısı ve kontenjan buradan hesaplanır.</li>
+            <li><strong>Meclis Üye Sayısı:</strong> İlçe belediye meclisi üye sayısı. Nüfusa göre otomatik hesaplanır; el ile değiştirirseniz "manuel" olarak işaretlenir ve otomatik hesap onu bir daha ezmez.</li>
+            <li><strong>Kontenjan:</strong> Yalnızca büyükşehir olmayan illerin ilçelerinde vardır; kazanan partiye ekstra verilen koltuk sayısı.</li>
+            <li><strong>İl Genel Meclisi:</strong> Büyükşehir olmayan illerde, üstteki bilgi kartında görünür; ilçelerin nüfusuna göre hesaplanan il genel meclisi üye toplamıdır.</li>
+            <li><strong>Okullar:</strong> İlçe adına tıklayarak okul ve sandıkları yönetebilirsiniz.</li>
+          </ul>
+        </InfoPanel>
         <div className="flex items-center justify-between flex-wrap gap-2">
           <Button variant="ghost" size="sm" onClick={() => setView("il")}><ArrowLeft className="w-4 h-4 mr-1" /> İller</Button>
           <div className="flex gap-2 flex-wrap">
