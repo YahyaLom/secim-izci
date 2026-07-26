@@ -8,6 +8,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { NumberInput } from "@/components/NumberInput";
 import { toast } from "sonner";
 import { Pencil, ArrowLeft, RotateCcw, Trash2 } from "lucide-react";
+import { InfoPanel } from "@/components/InfoPanel";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
@@ -115,6 +116,19 @@ const SandikListesi = () => {
 
   return (
     <div className="space-y-4">
+      <InfoPanel title="Sonuçlar sayfası — ne yapabilirsiniz?">
+        <p>
+          Bütün sandıkların listesi. Bir sandığa tıklayarak <strong>süperadmin yetkisiyle</strong>
+          oyları düzeltebilir, geçersiz oy ve kullanılan oy sayılarını değiştirebilirsiniz.
+        </p>
+        <ul>
+          <li><strong>Sandık no:</strong> Okul içindeki sandık numarası.</li>
+          <li><strong>Toplam Seçmen:</strong> Sandık defterindeki seçmen sayısı. Kullanılan oy bu değeri aşamaz.</li>
+          <li><strong>Kullanılan Oy:</strong> Sandıktan çıkan toplam oy pusulası. Parti oyları + geçersiz bu değeri aşamaz.</li>
+          <li><strong>Geçersiz Oy:</strong> Her seçim türü için ayrı girilir (yerelde 3-4 kalem, genelde 2 kalem).</li>
+          <li><strong>Verileri Sıfırla:</strong> Aktif moddaki tüm sandık sonuçlarını temizler; sandık ve okul tanımlarına dokunmaz.</li>
+        </ul>
+      </InfoPanel>
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h2 className="text-xl font-semibold">Sandık Sonuçları ({filtered.length})</h2>
         <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
