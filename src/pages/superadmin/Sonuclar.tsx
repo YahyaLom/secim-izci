@@ -264,6 +264,7 @@ const SandikDuzenle = () => {
       ]);
       const adayD = await loadAdayDataset();
       const { data: aoy } = await supabase.from("aday_oylari").select("*").eq("sandik_id", id);
+      const { data: ioy } = await supabase.from("ittifak_oylari" as any).select("*").eq("sandik_id", id);
       setAdayDs(adayD);
       setPartiler((pa ?? []) as any);
       setKapsam((kp ?? []) as any);
@@ -293,6 +294,7 @@ const SandikDuzenle = () => {
           (ovs ?? []).filter((x: any) => x.secim_turu === t.value).forEach((x: any) => { oy[x.parti_id] = x.oy_sayisi; });
           if (t.value === "milletvekili") {
             (aoy ?? []).filter((x: any) => x.secim_turu === "milletvekili").forEach((x: any) => { oy[x.aday_id] = x.oy_sayisi; });
+            (ioy ?? []).filter((x: any) => x.secim_turu === "milletvekili").forEach((x: any) => { oy[`ittifak:${x.ittifak_id}`] = x.oy_sayisi; });
           }
         }
         next[t.value].oylar = oy;
@@ -310,6 +312,7 @@ const SandikDuzenle = () => {
         adaylar: adayDs.adaylar, ittifaklar: adayDs.ittifaklar, adayPartileri: adayDs.adayPartileri,
         il_id: il?.id ?? null, ilce_id: ilce?.id ?? null,
         bolge_id,
+        ittifakPartileri: adayDs.ittifakPartileri,
       });
     }
     if (!il || !ilce) return [];
