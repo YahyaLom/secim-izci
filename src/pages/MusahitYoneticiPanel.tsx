@@ -17,7 +17,7 @@ import { SECIM_TURLERI, SecimTuru, secimLabel, secimKisa, KapsamRow, turleriForM
 import { useAppMode } from "@/hooks/useAppMode";
 import {
   Parti, Aday, Ittifak, AdayPartiLink, VotableItem,
-  votablesForSandik, fetchOylarMap, upsertOy, loadAdayDataset,
+  votablesForSandik, fetchOylarMap, upsertOy, loadAdayDataset, IttifakPartiLink,
 } from "@/lib/secimVeri";
 
 interface OkulBilgi { id: string; ad: string; ilce_id: string; ilce_ad: string; il_id: string; il_ad: string; buyuksehir: boolean; }
@@ -127,9 +127,10 @@ const SandikListesi = ({ okullar, sandiklar, sonuclar, profiles, aktifTurler }: 
 };
 
 // ===================== Sandık düzenleme sayfası =====================
-const SandikDuzenle = ({ sandiklar, partiler, kapsam, adaylar, ittifaklar, adayPartileri, aktifTurler, reload, currentUserId, ilceBolgeMap }: {
+const SandikDuzenle = ({ sandiklar, partiler, kapsam, adaylar, ittifaklar, adayPartileri, ittifakPartileri, aktifTurler, reload, currentUserId, ilceBolgeMap }: {
   sandiklar: SandikRow[]; partiler: Parti[]; kapsam: KapsamRow[];
   adaylar: Aday[]; ittifaklar: Ittifak[]; adayPartileri: AdayPartiLink[];
+  ittifakPartileri: IttifakPartiLink[];
   aktifTurler: { value: SecimTuru; label: string; kisa: string }[];
   reload: () => void; currentUserId: string;
   ilceBolgeMap?: Record<string, string>;
@@ -178,8 +179,9 @@ const SandikDuzenle = ({ sandiklar, partiler, kapsam, adaylar, ittifaklar, adayP
       partiler, kapsam, adaylar, ittifaklar, adayPartileri,
       il_id: sandik.il_id, ilce_id: sandik.ilce_id,
       bolge_id: (ilceBolgeMap && sandik.ilce_id) ? (ilceBolgeMap[sandik.ilce_id] ?? null) : null,
+      ittifakPartileri,
     });
-  }, [partiler, kapsam, adaylar, ittifaklar, adayPartileri, step, sandik, ilceBolgeMap]);
+  }, [partiler, kapsam, adaylar, ittifaklar, adayPartileri, ittifakPartileri, step, sandik, ilceBolgeMap]);
 
   const f = forms[step] ?? empty();
   const setF = (patch: Partial<FormState>) => setForms((prev) => ({ ...prev, [step]: { ...(prev[step] ?? empty()), ...patch } }));
@@ -319,6 +321,7 @@ const MusahitYoneticiPanel = () => {
   const [adaylar, setAdaylar] = useState<Aday[]>([]);
   const [ittifaklar, setIttifaklar] = useState<Ittifak[]>([]);
   const [adayPartileri, setAdayPartileri] = useState<AdayPartiLink[]>([]);
+  const [ittifakPartileri, setIttifakPartileri] = useState<IttifakPartiLink[]>([]);
   const [ilceBolgeMap, setIlceBolgeMap] = useState<Record<string, string>>({});
   const [profiles, setProfiles] = useState<Record<string, { username: string; full_name: string | null }>>({});
 
@@ -382,6 +385,7 @@ const MusahitYoneticiPanel = () => {
     setAdaylar(adayDs.adaylar);
     setIttifaklar(adayDs.ittifaklar);
     setAdayPartileri(adayDs.adayPartileri);
+    setIttifakPartileri(adayDs.ittifakPartileri);
     setIlceBolgeMap(Object.fromEntries((adayDs.ilceBolgeler ?? []).map((r) => [r.ilce_id, r.bolge_id])));
 
     const sandikIds = sandikList.map((s) => s.id);
@@ -422,6 +426,7 @@ const MusahitYoneticiPanel = () => {
             <SandikDuzenle
               sandiklar={sandiklar} partiler={partiler} kapsam={kapsam}
               adaylar={adaylar} ittifaklar={ittifaklar} adayPartileri={adayPartileri}
+              ittifakPartileri={ittifakPartileri}
               aktifTurler={aktifTurler}
               reload={reload} currentUserId={user.id}
               ilceBolgeMap={ilceBolgeMap}

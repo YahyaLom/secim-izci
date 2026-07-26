@@ -328,6 +328,51 @@ export type Database = {
         }
         Relationships: []
       }
+      ittifak_oylari: {
+        Row: {
+          created_at: string
+          id: string
+          ittifak_id: string
+          oy_sayisi: number
+          sandik_id: string
+          secim_turu: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          ittifak_id: string
+          oy_sayisi?: number
+          sandik_id: string
+          secim_turu?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          ittifak_id?: string
+          oy_sayisi?: number
+          sandik_id?: string
+          secim_turu?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ittifak_oylari_ittifak_id_fkey"
+            columns: ["ittifak_id"]
+            isOneToOne: false
+            referencedRelation: "ittifaklar"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ittifak_oylari_sandik_id_fkey"
+            columns: ["sandik_id"]
+            isOneToOne: false
+            referencedRelation: "sandiklar"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ittifak_partileri: {
         Row: {
           created_at: string
