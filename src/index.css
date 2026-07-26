@@ -96,4 +96,14 @@
   .gradient-accent { background: var(--gradient-accent); }
   .shadow-elegant { box-shadow: var(--shadow-elegant); }
   .shadow-soft { box-shadow: var(--shadow-soft); }
+
+  /* Detaylı Görünüm — Geniş mod: sonuç panelini yatay dikdörtgen halinde büyüt */
+  .detayli-genis > div[class*="CardContent"],
+  .detayli-genis > .space-y-2 { }
+  .detayli-genis .text-sm { @apply text-base; }
+  .detayli-genis .text-xs { @apply text-sm; }
+  .detayli-genis .text-\[10px\] { font-size: 12px; }
+  .detayli-genis .text-\[11px\] { font-size: 13px; }
+  .detayli-genis .w-3.h-3 { width: 1rem; height: 1rem; }
+  .detayli-genis .h-1\.5 { height: 0.5rem; }
 }
