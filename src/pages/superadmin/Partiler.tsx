@@ -138,7 +138,18 @@ const Partiler = () => {
             <DialogHeader><DialogTitle>{editing ? "Partiyi Düzenle" : "Yeni Parti"}</DialogTitle></DialogHeader>
             <div className="space-y-3">
               <div><Label>Parti Adı</Label><Input value={form.ad} onChange={(e) => setForm({ ...form, ad: e.target.value })} /></div>
-              <div><Label>Kısaltma</Label><Input value={form.kisaltma} onChange={(e) => setForm({ ...form, kisaltma: e.target.value })} /></div>
+              <div>
+                <Label>Kısaltma</Label>
+                <Input
+                  value={form.kisaltma}
+                  maxLength={12}
+                  onChange={(e) => setForm({ ...form, kisaltma: e.target.value })}
+                  placeholder="Örn: AKP, CHP, İYİ"
+                />
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Sandık listeleri, harita ipuçları ve mobil görünüm gibi <strong>dar alanlarda</strong> parti adı yerine bu kısaltma kullanılır.
+                </p>
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div><Label>Renk</Label><Input type="color" value={form.renk} onChange={(e) => setForm({ ...form, renk: e.target.value })} /></div>
                 <div><Label>Sıra</Label><Input type="number" value={form.sira} onChange={(e) => setForm({ ...form, sira: parseInt(e.target.value) || 0 })} /></div>
