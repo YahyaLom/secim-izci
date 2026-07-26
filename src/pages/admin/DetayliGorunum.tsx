@@ -5,7 +5,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, MapPin, Vote, Users, CheckCircle2, AlertTriangle, Activity, Trophy } from "lucide-react";
+import { ArrowLeft, MapPin, Vote, Users, CheckCircle2, AlertTriangle, Activity, Trophy, LayoutPanelLeft, Maximize2 } from "lucide-react";
 import { geoMercator, geoIdentity, geoPath } from "d3-geo";
 import { SECIM_TURLERI, SecimTuru, secimKisa, turleriForMode, AppMode } from "@/lib/secim";
 import { useIlAdminIller } from "@/hooks/useIlAdminIller";
@@ -92,6 +92,9 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
   const [seciliIlId, setSeciliIlId] = useState<string | null>(null);
   const [seciliIlceId, setSeciliIlceId] = useState<string | null>(null);
   const [hoverIlId, setHoverIlId] = useState<string | null>(null);
+  // Görünüm modu: "kompakt" (harita + yan panel) veya "genis" (tam ekran harita + altta geniş sonuç)
+  const [layoutMode, setLayoutMode] = useState<"kompakt" | "genis">("kompakt");
+  const isGenis = layoutMode === "genis" && !hideNationalStrip;
 
   useEffect(() => {
     (async () => {
@@ -699,13 +702,25 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
               {isIlAdmin && <span className="ml-2 text-xs">· Yetkili olduğunuz iller: <strong>{iller.filter((i) => allowedIlIds.has(i.id)).map((i) => i.ad).join(", ") || "—"}</strong></span>}
             </p>
           </div>
-          <Tabs value={secim} onValueChange={(v) => setSecim(v as SecimTuru)}>
-            <TabsList>
-              {SECIM_TURLERI.filter((t) => turler.includes(t.value)).map((t) => (
-                <TabsTrigger key={t.value} value={t.value}>{t.kisa}</TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Tabs value={layoutMode} onValueChange={(v) => setLayoutMode(v as "kompakt" | "genis")}>
+              <TabsList className="h-9">
+                <TabsTrigger value="kompakt" className="text-xs px-2.5 gap-1.5" title="Kompakt görünüm">
+                  <LayoutPanelLeft className="w-3.5 h-3.5" /> Kompakt
+                </TabsTrigger>
+                <TabsTrigger value="genis" className="text-xs px-2.5 gap-1.5" title="Geniş harita görünümü">
+                  <Maximize2 className="w-3.5 h-3.5" /> Geniş
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <Tabs value={secim} onValueChange={(v) => setSecim(v as SecimTuru)}>
+              <TabsList>
+                {SECIM_TURLERI.filter((t) => turler.includes(t.value)).map((t) => (
+                  <TabsTrigger key={t.value} value={t.value}>{t.kisa}</TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+          </div>
         </div>
       ) : (
         <div className="flex items-center justify-end">
@@ -759,9 +774,9 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       </Card>
       )}
 
-      <div className={hideNationalStrip ? "grid gap-4" : "grid gap-4 lg:grid-cols-3"}>
+      <div className={hideNationalStrip || isGenis ? "grid gap-4" : "grid gap-4 lg:grid-cols-3"}>
         {/* Harita */}
-        <Card className={hideNationalStrip ? "overflow-hidden flex flex-col" : "lg:col-span-2 overflow-hidden flex flex-col"}>
+        <Card className={hideNationalStrip || isGenis ? "overflow-hidden flex flex-col" : "lg:col-span-2 overflow-hidden flex flex-col"}>
           <CardHeader className="pb-2 flex-row items-center justify-between">
             <div>
               <CardTitle className="text-base flex items-center gap-2">
