@@ -9,7 +9,7 @@ import { ArrowLeft, MapPin, Vote, Users, CheckCircle2, AlertTriangle, Activity, 
 import { geoMercator, geoIdentity, geoPath } from "d3-geo";
 import { SECIM_TURLERI, SecimTuru, secimKisa, turleriForMode, AppMode } from "@/lib/secim";
 import { useIlAdminIller } from "@/hooks/useIlAdminIller";
-import { groupByIttifak, IttifakGroupRow, IttifakPartiLink, decoratePartilerWithIttifak, ittifaklarForSecim, computeMilletvekiliDagilimi, ITTIFAK_BARAJ_YUZDE, VekilDagilimRow } from "@/lib/secimVeri";
+import { groupByIttifak, IttifakGroupRow, IttifakPartiLink, decoratePartilerWithIttifak, ittifaklarForSecim, computeMilletvekiliDagilimi, ITTIFAK_BARAJ_YUZDE, VekilDagilimRow, applyIttifakDagitim, summarizeBreakdown, RawOyRow, RawIttifakOyRow } from "@/lib/secimVeri";
 import ParlamentoChart from "@/components/ParlamentoChart";
 import { hesaplaMeclisDagilimi, KoltukSonuc } from "@/lib/meclis";
 import { fetchAllRows } from "@/lib/supabaseFetch";
@@ -26,6 +26,7 @@ interface Sonuc { id: string; sandik_id: string; kullanilan_oy: number; gecersiz
 interface Oy { id: string; sandik_id: string; parti_id: string; oy_sayisi: number; secim_turu: SecimTuru; }
 interface Bolge { id: string; il_id: string; ad: string; sira: number; vekil_sayisi: number; }
 interface IlceBolge { ilce_id: string; bolge_id: string; }
+interface IttifakOy { id: string; sandik_id: string; ittifak_id: string; oy_sayisi: number; secim_turu: SecimTuru; }
 interface MeclisKap { id: string; secim_turu: "meclis" | "il_meclis"; il_id: string | null; ilce_id: string | null; toplam_uye: number; kontenjan: number; manuel: boolean; }
 interface BelediyeAday {
   id: string;
@@ -72,6 +73,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
   const [ittifaklar, setIttifaklar] = useState<Ittifak[]>([]);
   const [adayOylari, setAdayOylari] = useState<AdayOy[]>([]);
   const [ittifakPartileri, setIttifakPartileri] = useState<IttifakPartiLink[]>([]);
+  const [ittifakOylari, setIttifakOylari] = useState<IttifakOy[]>([]);
   const [belediyeAdaylari, setBelediyeAdaylari] = useState<BelediyeAday[]>([]);
   const [meclisKap, setMeclisKap] = useState<MeclisKap[]>([]);
   const [bolgeler, setBolgeler] = useState<Bolge[]>([]);
@@ -98,7 +100,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
 
   useEffect(() => {
     (async () => {
-      const [il, ilc, ok, sa, so, pa, oy, ad, it, ao, ip, ba, mk, bg, ibg] = await Promise.all([
+      const [il, ilc, ok, sa, so, pa, oy, ad, it, ao, ip, ba, mk, bg, ibg, ityo] = await Promise.all([
         supabase.from("iller").select("id, ad, milletvekili_sayisi, buyuksehir, nufus").order("ad"),
         supabase.from("ilceler").select("id, ad, il_id"),
         fetchAllRows<Okul>((from, to) => supabase.from("okullar").select("id, ad, ilce_id").range(from, to) as any),
@@ -114,6 +116,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
         supabase.from("meclis_kapasite").select("id, secim_turu, il_id, ilce_id, toplam_uye, kontenjan, manuel"),
         supabase.from("secim_bolgeleri" as any).select("*").order("sira"),
         supabase.from("ilce_bolge" as any).select("*"),
+        fetchAllRows<IttifakOy>((from, to) => supabase.from("ittifak_oylari" as any).select("id, sandik_id, ittifak_id, oy_sayisi, secim_turu").range(from, to) as any),
       ]);
       setIller((il.data ?? []) as any);
       setIlceler((ilc.data ?? []) as any);
@@ -130,6 +133,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       setMeclisKap((mk.data ?? []) as any);
       setBolgeler((bg.data ?? []) as any);
       setIlceBolgeler((ibg.data ?? []) as any);
+      setIttifakOylari((ityo as any) ?? []);
     })();
     fetch("/maps/tr-cities.json").then((r) => r.json()).then(setGeo).catch(() => setGeo(null));
   }, []);
