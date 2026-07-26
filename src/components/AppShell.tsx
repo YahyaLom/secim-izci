@@ -2,8 +2,9 @@ import { ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
-import { LogOut, Vote } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
+import anahtarLogo from "@/assets/anahtar-parti-logo-beyaz.svg.asset.json";
 
 interface NavItem { to: string; label: string; }
 
