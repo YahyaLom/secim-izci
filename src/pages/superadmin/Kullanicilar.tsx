@@ -360,6 +360,20 @@ const Kullanicilar = () => {
 
   return (
     <div className="space-y-4">
+      <InfoPanel title="Kullanıcılar sayfası — roller ve alanlar">
+        <p>Sistemde 4 kullanıcı rolü vardır:</p>
+        <ul>
+          <li><strong>Admin:</strong> Salt görüntüleme. Tüm illerin sonuçlarını, haritaları ve kıyaslama panelini görür; veri değiştiremez.</li>
+          <li><strong>İl Admini:</strong> Yalnızca kendisine atanmış <strong>il/iller</strong> için detaylı sonuçları görür. Türkiye geneli özeti ve harita renklerini görür, ama atanmadığı illerin detayına giremez.</li>
+          <li><strong>Müşahit:</strong> Kendisine atanan bir veya daha fazla <strong>sandığa</strong> oy girişi yapar. Aynı sandığa iki müşahit atanabilir (çapraz doğrulama).</li>
+          <li><strong>Müşahit Yöneticisi:</strong> Kendisine atanan <strong>okul(lar)</strong>daki tüm sandıklara oy girip düzenleyebilir.</li>
+        </ul>
+        <p>
+          <strong>Kullanıcı adı</strong> giriş için kullanılır (küçük harf).
+          <strong>Şifre</strong> en az 6 karakterdir. <strong>Ad Soyad</strong> arayüzde görünen isimdir.
+          Kullanıcıyı silmek, ona ait rol ve atamaları da kaldırır (girdiği oylar sandıkta kalır).
+        </p>
+      </InfoPanel>
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h2 className="text-xl sm:text-2xl font-semibold">Kullanıcılar</h2>
         <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetForm(); }}>
