@@ -554,7 +554,11 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
     null;
 
   // Milletvekili modunda: aktif sandık seti için ittifak grupları (alt parti detayı dahil)
-  const milletvekiliGroups = useMemo<IttifakGroupRow[] | null>(() => {
+  // + parti bazında (kendi vs ittifak ortak paydan gelen) kırılım.
+  const milletvekiliGroupsCtx = useMemo<{
+    groups: IttifakGroupRow[];
+    breakdown: Record<string, { kendi: number; ortak: number }>;
+  } | null>(() => {
     if (!isMilletvekili) return null;
     let ids: Set<string>;
     if (seciliIlceId) {
@@ -574,8 +578,12 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       if (!ids.has(o.sandik_id)) return;
       sumsByParti[o.parti_id] = (sumsByParti[o.parti_id] || 0) + (o.oy_sayisi || 0);
     });
-    return groupByIttifak(partilerForSecim as any, ittifaklarOfSecim, sumsByParti);
-  }, [isMilletvekili, seciliIlceId, seciliIlId, okullar, sandiklar, ilSandikIds, allIds, oylarBySecim, partilerForSecim, ittifaklarOfSecim, isCokBolgeli, selectedBolgeId, ilceBolgeler]);
+    const groups = groupByIttifak(partilerForSecim as any, ittifaklarOfSecim, sumsByParti);
+    const breakdown = mvDagitim ? summarizeBreakdown(mvDagitim.breakdown, ids) : {};
+    return { groups, breakdown };
+  }, [isMilletvekili, seciliIlceId, seciliIlId, okullar, sandiklar, ilSandikIds, allIds, oylarBySecim, partilerForSecim, ittifaklarOfSecim, isCokBolgeli, selectedBolgeId, ilceBolgeler, mvDagitim]);
+  const milletvekiliGroups = milletvekiliGroupsCtx?.groups ?? null;
+  const mvBreakdownScope = milletvekiliGroupsCtx?.breakdown ?? {};
 
   // Milletvekili dağılımı: %7 ittifak barajı + il bazlı D'Hondt
   // - Bir il seçiliyse: o ilin sandalye sayısı kullanılır.
