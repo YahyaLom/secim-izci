@@ -250,6 +250,28 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
   const effectivePartiById = isGenel ? adayPartiById : isMilletvekili ? milletvekiliPseudoById : partiById;
   const effectivePartiler = isGenel ? adayAsParti : isMilletvekili ? milletvekiliPseudoPartiler : partiler;
 
+  // Milletvekili için ittifak → üye parti_id listesi
+  const ittifakUyeleriMv = useMemo<Record<string, string[]>>(() => {
+    const m: Record<string, string[]> = {};
+    ittifakPartileri.forEach((l) => {
+      if (l.secim_turu !== "milletvekili") return;
+      (m[l.ittifak_id] ||= []).push(l.parti_id);
+    });
+    return m;
+  }, [ittifakPartileri]);
+
+  // Milletvekili modu için YSK dağıtımı uygulanmış oy listesi + kırılım (kendi vs ortak).
+  const mvDagitim = useMemo(() => {
+    if (!isMilletvekili) return null;
+    const raw: RawOyRow[] = oylar
+      .filter((o) => o.secim_turu === "milletvekili")
+      .map((o) => ({ sandik_id: o.sandik_id, parti_id: o.parti_id, oy_sayisi: o.oy_sayisi, secim_turu: "milletvekili" }));
+    const ittifakRaw: RawIttifakOyRow[] = ittifakOylari
+      .filter((o) => o.secim_turu === "milletvekili")
+      .map((o) => ({ sandik_id: o.sandik_id, ittifak_id: o.ittifak_id, oy_sayisi: o.oy_sayisi, secim_turu: "milletvekili" }));
+    return applyIttifakDagitim(raw, ittifakRaw, ittifakUyeleriMv, "milletvekili");
+  }, [isMilletvekili, oylar, ittifakOylari, ittifakUyeleriMv]);
+
   // Bölgesel hesap (parti oy toplamı) — verilen sandık id seti için
   const oylarBySecim = useMemo(() => {
     if (isGenel) {
@@ -258,16 +280,19 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
         .filter((o) => o.secim_turu === secim)
         .map((o) => ({ id: o.id, sandik_id: o.sandik_id, parti_id: o.aday_id, oy_sayisi: o.oy_sayisi, secim_turu: o.secim_turu })) as Oy[];
     }
-    const base = oylar.filter((o) => o.secim_turu === secim);
     if (isMilletvekili) {
+      // YSK dağıtımı sonrası ham + dağıtılmış parti oyları
+      const base: Oy[] = (mvDagitim?.augmented ?? []).map((r, i) => ({
+        id: `mv-${i}`, sandik_id: r.sandik_id, parti_id: r.parti_id, oy_sayisi: r.oy_sayisi, secim_turu: "milletvekili" as SecimTuru,
+      }));
       // Bağımsız milletvekili aday oylarını da dahil et (parti_id = aday.id)
       const bagimsizOylar = adayOylari
         .filter((o) => o.secim_turu === "milletvekili")
         .map((o) => ({ id: o.id, sandik_id: o.sandik_id, parti_id: o.aday_id, oy_sayisi: o.oy_sayisi, secim_turu: o.secim_turu })) as Oy[];
       return [...base, ...bagimsizOylar];
     }
-    return base;
-  }, [oylar, adayOylari, secim, isGenel]);
+    return oylar.filter((o) => o.secim_turu === secim);
+  }, [oylar, adayOylari, secim, isGenel, isMilletvekili, mvDagitim]);
   const sonuclarBySecim = useMemo(() => sonuclar.filter((s) => s.secim_turu === secim), [sonuclar, secim]);
 
   const aggregate = (sandikIds: Set<string>) => {
