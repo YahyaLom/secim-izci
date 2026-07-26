@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { Pencil, Plus, Trash2, Upload, ImageIcon, User, Users, Building2 } from "lucide-react";
 import { SECIM_TURLERI, PARTI_OYU_TURLERI, SecimTuru, secimKisa } from "@/lib/secim";
 import BelediyeAdayListesi from "@/components/BelediyeAdayListesi";
+import { InfoPanel } from "@/components/InfoPanel";
 
 /** İttifak için seçilebilir türler: parti oyu olan tüm seçim türleri. */
 const ITTIFAK_TURLERI = SECIM_TURLERI.filter((t) => PARTI_OYU_TURLERI.includes(t.value));
@@ -231,6 +232,35 @@ const AdayListesi = ({ adaylar, ittifaklar, partiler, adayPartileri, iller, relo
 
   return (
     <div className="space-y-3">
+      <InfoPanel title="Adaylar sayfası — neler yapabilirsiniz?">
+        <p>
+          Bu sayfada üç ayrı yönetim sekmesi bulunur:
+        </p>
+        <ul>
+          <li>
+            <strong>Adaylar:</strong> Cumhurbaşkanlığı adayları ve milletvekili
+            <strong> bağımsız</strong> adayları burada tanımlanır. Cumhurbaşkanı adayı için
+            <strong> renk</strong> tanımlarsanız, sonuç ekranlarında (harita, kartlar) o adayın
+            oylarında bu renk kullanılır. <strong>Foto</strong> (max 1 MB) sonuç kartlarında ve
+            aday listelerinde gösterilir.
+          </li>
+          <li>
+            <strong>İttifaklar:</strong> Milletvekili ve yerel seçimlerde partilerin oluşturduğu
+            ittifaklar. Bir ittifakın toplam oyu ülke genelinde <strong>%7 barajı</strong>nı
+            geçerse D'Hondt hesabına dahil olur; il/ilçe haritasında ittifak önde ise ilgili yer
+            <strong> ittifak rengiyle</strong> boyanır.
+          </li>
+          <li>
+            <strong>Belediye Başkan Adayları:</strong> İl / ilçe belediye başkan adayları partisi ve
+            fotoğrafıyla tanımlanır. Sonuç detay ekranlarında partisinin logosu küçük bir rozet
+            olarak aday fotoğrafının üstünde görünür.
+          </li>
+        </ul>
+        <p>
+          <strong>Bağımsız</strong> milletvekili adayları %7 barajından muaftır; sadece
+          seçildikleri il için D'Hondt hesabına girer.
+        </p>
+      </InfoPanel>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="inline-flex rounded-md border p-0.5 bg-muted/40">
           <button
