@@ -1121,8 +1121,17 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
                 if (milletvekiliGroups.length === 0) {
                   return <p className="text-sm text-muted-foreground py-8 text-center">Henüz oy verisi yok.</p>;
                 }
-                return milletvekiliGroups.map((g, idx) => (
-                  <div key={g.id} className="space-y-1">
+                return milletvekiliGroups.map((g, idx) => {
+                  // İttifak grubu için toplam ortak pay = alt üyelerin ortak payları toplamı
+                  const grOrtak = g.kind === "ittifak"
+                    ? g.alt.reduce((a, s) => a + (mvBreakdownScope[s.id]?.ortak ?? 0), 0)
+                    : (mvBreakdownScope[g.id.replace(/^parti:/, "")]?.ortak ?? 0);
+                  const grKendi = Math.max(0, g.oy - grOrtak);
+                  const grTitle = grOrtak > 0
+                    ? `Toplam: ${g.oy.toLocaleString("tr")}\nTek başına: ${grKendi.toLocaleString("tr")}\nİttifak ortak oyundan: +${grOrtak.toLocaleString("tr")}`
+                    : `Toplam: ${g.oy.toLocaleString("tr")}`;
+                  return (
+                  <div key={g.id} className="space-y-1" title={grTitle}>
                     <div className="flex items-center gap-2 text-sm">
                       <span className="w-5 text-xs font-semibold text-muted-foreground">{idx + 1}</span>
                       <span className="w-3 h-3 rounded shrink-0" style={{ backgroundColor: g.renk }} />
@@ -1132,23 +1141,38 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
                       <span className="tabular-nums text-xs">{g.oy.toLocaleString("tr")}</span>
                       <Badge variant="secondary" className="tabular-nums text-xs">%{g.oran.toFixed(1)}</Badge>
                     </div>
+                    {grOrtak > 0 && (
+                      <div className="ml-7 text-[10px] text-muted-foreground">
+                        Tek başına: {grKendi.toLocaleString("tr")} · Ortak paydan: +{grOrtak.toLocaleString("tr")}
+                      </div>
+                    )}
                     <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
                       <div className="h-full rounded-full transition-all" style={{ width: `${g.oran}%`, backgroundColor: g.renk }} />
                     </div>
                     {g.kind === "ittifak" && g.alt.length > 0 && (
                       <div className="ml-7 pl-2 border-l space-y-0.5 mt-1">
-                        {g.alt.map((s) => (
-                          <div key={s.id} className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                        {g.alt.map((s) => {
+                          const br = mvBreakdownScope[s.id] ?? { kendi: 0, ortak: 0 };
+                          const tip = br.ortak > 0
+                            ? `Toplam: ${s.oy.toLocaleString("tr")}\nTek başına: ${br.kendi.toLocaleString("tr")}\nOrtak paydan: +${br.ortak.toLocaleString("tr")}`
+                            : `Toplam: ${s.oy.toLocaleString("tr")}`;
+                          return (
+                          <div key={s.id} className="flex items-center gap-2 text-[11px] text-muted-foreground" title={tip}>
                             <span className="w-2 h-2 rounded shrink-0" style={{ backgroundColor: s.renk }} />
                             <span className="flex-1 truncate">{s.kisaltma || s.ad}</span>
                             <span className="tabular-nums">{s.oy.toLocaleString("tr")}</span>
+                            {br.ortak > 0 && (
+                              <span className="tabular-nums text-[10px] opacity-70">(+{br.ortak.toLocaleString("tr")})</span>
+                            )}
                             <span className="tabular-nums">%{s.oran.toFixed(1)}</span>
                           </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                   </div>
-                ));
+                  );
+                });
               }
               const activeRanking = seciliIlceAgg ? seciliIlceAgg.ranking
                 : seciliIl ? seciliIlAgg?.ranking
