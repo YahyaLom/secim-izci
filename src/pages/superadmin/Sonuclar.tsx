@@ -388,9 +388,14 @@ const SandikDuzenle = () => {
                 <span className="w-9 h-9 rounded flex items-center justify-center text-xs font-bold text-white overflow-hidden shrink-0" style={{ backgroundColor: p.logo_url ? "hsl(var(--muted))" : (p.renk || "#3b82f6") }}>
                   {p.logo_url ? <img src={p.logo_url} alt={p.ad} className="w-full h-full object-contain" /> : (p.kisaltma || p.ad).slice(0, 3).toUpperCase()}
                 </span>
-                <span className="flex-1 text-sm truncate">
+                <span className="flex-1 text-sm truncate" title={p.ittifak_ad ? `${p.ad} · ${p.ittifak_ad}` : p.ad}>
                   {p.ad}
-                  {p.ittifak_ad && <span className="text-xs text-muted-foreground ml-2">· {p.ittifak_ad}</span>}
+                  {p.ittifak_ad && (
+                    <span className="text-xs text-muted-foreground ml-2">
+                      · <span className="sm:hidden">{p.ittifak_kisaltma || p.ittifak_ad}</span>
+                      <span className="hidden sm:inline">{p.ittifak_ad}</span>
+                    </span>
+                  )}
                 </span>
                 <NumberInput className="w-28" value={f.oylar[p.id] ?? 0} onChange={(v) => setF({ oylar: { ...f.oylar, [p.id]: v } })} />
               </div>
