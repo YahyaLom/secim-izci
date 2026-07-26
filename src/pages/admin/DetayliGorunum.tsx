@@ -1311,7 +1311,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
                                 style={{ backgroundColor: (r.ittifak_renk || "#888") + "22", color: r.ittifak_renk || undefined }}
                                 title={`İttifak: ${r.ittifak_ad} (%${(r.ittifak_oran ?? 0).toFixed(1)})`}
                               >
-                                {r.ittifak_ad}
+                                {r.ittifak_kisaltma || r.ittifak_ad}
                               </span>
                             )}
                             {r.barajaTakildi && (
