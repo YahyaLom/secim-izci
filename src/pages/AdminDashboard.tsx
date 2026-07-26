@@ -396,9 +396,8 @@ const AdminDashboard = () => {
   }, [otherEnabled, viewMode, activeMode]);
   const nav = [
     { to: "/admin", label: "Detaylı Görünüm" },
-    { to: "/admin/ozet", label: "Özet" },
-    { to: "/admin/sandiklar", label: "Sandık Verileri" },
     { to: "/admin/kiyaslama", label: "Kıyaslama" },
+    { to: "/admin/ozet", label: "Özet" },
   ];
   return (
     <AppShell title="Yönetici Paneli" nav={nav}>
@@ -423,7 +422,7 @@ const AdminDashboard = () => {
       <Routes>
         <Route index element={<DetayliGorunum viewMode={viewMode} />} />
         <Route path="ozet" element={<Ozet viewMode={viewMode} />} />
-        <Route path="sandiklar" element={<SandikListesi viewMode={viewMode} />} />
+        <Route path="sandiklar" element={<Navigate to="/admin" replace />} />
         <Route path="detayli" element={<Navigate to="/admin" replace />} />
         <Route path="kiyaslama" element={<Kiyaslama viewMode={viewMode} />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
