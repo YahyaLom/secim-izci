@@ -2,8 +2,9 @@ import { ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
-import { LogOut, Vote } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
+import anahtarLogo from "@/assets/anahtar-parti-logo-beyaz.svg.asset.json";
 
 interface NavItem { to: string; label: string; }
 
@@ -23,10 +24,18 @@ export const AppShell = ({ title, nav, children }: { title: string; nav: NavItem
     <div className="min-h-screen bg-background flex flex-col">
       <header className="gradient-hero text-primary-foreground sticky top-0 z-40 shadow-elegant">
         <div className="container flex items-center justify-between h-16">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-primary-foreground/15 flex items-center justify-center shrink-0">
-              <Vote className="w-5 h-5" />
-            </div>
+          <div className="flex items-center gap-3 min-w-0">
+            <Link to="/anasayfa" className="shrink-0 flex items-center gap-2">
+              <img
+                src={anahtarLogo.url}
+                alt="Anahtar Parti logosu"
+                width={36}
+                height={36}
+                className="w-9 h-9 object-contain"
+              />
+              <span className="hidden sm:inline font-bold text-sm md:text-base">Anahtar Parti</span>
+            </Link>
+            <div className="h-6 w-px bg-primary-foreground/20 hidden sm:block" />
             <div className="min-w-0">
               <p className="font-semibold text-sm md:text-base truncate">{title}</p>
               <p className="text-xs opacity-80 truncate">{profile?.full_name || profile?.username} · {roleLabel}</p>
