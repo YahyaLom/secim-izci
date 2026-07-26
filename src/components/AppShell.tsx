@@ -55,6 +55,7 @@ export const AppShell = ({ title, nav, children }: { title: string; nav: NavItem
                   <li key={n.to}>
                     <Link
                       to={n.to}
+                      aria-current={active ? "page" : undefined}
                       className={cn(
                         "inline-block px-3 py-1.5 text-sm rounded-md whitespace-nowrap transition-colors",
                         active
