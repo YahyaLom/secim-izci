@@ -432,7 +432,11 @@ const AdayListesi = ({ adaylar, ittifaklar, partiler, adayPartileri, iller, relo
                       <CardTitle className="text-base truncate">{a.ad}</CardTitle>
                       <div className="flex flex-wrap gap-1 mt-1">
                         {a.bagimsiz && <Badge variant="outline" className="text-[10px]">Bağımsız</Badge>}
-                        {ittifak && <Badge className="text-[10px]" style={{ backgroundColor: ittifak.renk ?? undefined }}>{ittifak.ad}</Badge>}
+                        {ittifak && (
+                          <Badge className="text-[10px]" style={{ backgroundColor: ittifak.renk ?? undefined }} title={ittifak.ad}>
+                            {ittifak.kisaltma || ittifak.ad}
+                          </Badge>
+                        )}
                         {il && <Badge variant="secondary" className="text-[10px]">{il.ad}</Badge>}
                         {a.renk && (
                           <Badge variant="outline" className="text-[10px] gap-1">
