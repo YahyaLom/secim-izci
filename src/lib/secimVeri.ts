@@ -16,6 +16,7 @@ export interface VotableItem {
   /** Adaylar için: destekleyen parti listesi (görsel için) */
   destekParti?: { id: string; ad: string; kisaltma: string | null; renk: string | null; logo_url: string | null }[];
   ittifak_ad?: string | null;
+  ittifak_kisaltma?: string | null;
 }
 
 export interface Parti {
@@ -64,6 +65,7 @@ export const ittifakToVotable = (i: { id: string; ad: string; kisaltma: string |
   renk: i.renk || "#3b82f6",
   logo_url: null,
   ittifak_ad: i.ad,
+  ittifak_kisaltma: i.kisaltma,
 });
 
 export const adayToVotable = (
@@ -89,6 +91,7 @@ export const adayToVotable = (
     logo_url: a.foto_url,
     destekParti: destek,
     ittifak_ad: ittifak?.ad ?? (a.bagimsiz ? "Bağımsız" : null),
+    ittifak_kisaltma: ittifak?.kisaltma ?? (a.bagimsiz ? "Bğm" : null),
   };
 };
 
@@ -491,6 +494,7 @@ export interface VekilDagilimRow {
   ittifak_id: string | null;
   ittifak_ad: string | null;
   ittifak_renk: string | null;
+  ittifak_kisaltma: string | null;
   /** İttifakın il bazlı toplam yüzdesi (baraj kontrolü için) */
   ittifak_oran: number | null;
   /** Baraja takıldı mı? (ittifaksız parti veya barajı geçemeyen ittifak) */
@@ -605,6 +609,7 @@ export const computeMilletvekiliDagilimi = (
         ittifak_id: p.ittifak_id ?? null,
         ittifak_ad: it?.ad ?? null,
         ittifak_renk: it?.renk ?? null,
+        ittifak_kisaltma: it?.kisaltma ?? null,
         ittifak_oran: itOran,
         barajaTakildi: oy > 0 && !partiBarajGecti(p),
       };
