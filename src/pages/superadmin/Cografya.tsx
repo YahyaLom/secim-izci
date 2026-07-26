@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { NumberInput } from "@/components/NumberInput";
 import { toast } from "sonner";
+import { InfoPanel } from "@/components/InfoPanel";
 import { ChevronRight, Plus, Trash2, ArrowLeft, School, MapPin, Vote, Lock, Calculator, Users2, Pencil, RotateCcw, Map as MapIcon } from "lucide-react";
 import { uyeSayisiNonBuyuksehir, uyeSayisiBuyuksehirIlce, kontenjanSayisi } from "@/lib/meclis";
 
