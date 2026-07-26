@@ -359,6 +359,122 @@ export const groupByIttifak = (
 
 export const ITTIFAK_BARAJ_YUZDE = 7;
 
+// =============================================================================
+//  İttifak ortak oyu dağıtımı (YSK 136 sayılı Genelge, Madde 3)
+// =============================================================================
+
+/**
+ * Bir sandıkta, bir ittifakın ortak oyunu, ittifak üyelerine YSK formülüyle dağıtır.
+ *
+ * Kural (2839/29 & Genelge 136 md.3):
+ * 1) Her partinin payı = (partinin tek başına oyu / üyelerin toplam oyu) * ittifakın ortak oyu
+ * 2) Payların tam kısmı alınır.
+ * 3) Dağıtılmayan artık oylar, küsuratı büyükten küçüğe sıraya göre birer birer eklenir.
+ *
+ * Üyelerin tek başına oyu toplamı 0 ise (kimse oy almamışsa) ortak oylar eşit dağıtılır;
+ * artan var ise ilk üyelerden başlayarak dağıtılır. (Genelgede bu durum netleştirilmemiştir.)
+ */
+export const dagitOrtakOy = (
+  uyeOylari: Record<string, number>,
+  ortakOy: number,
+): Record<string, number> => {
+  const out: Record<string, number> = {};
+  const ids = Object.keys(uyeOylari);
+  ids.forEach((k) => { out[k] = 0; });
+  if (ortakOy <= 0 || ids.length === 0) return out;
+  const toplam = Object.values(uyeOylari).reduce((a, b) => a + b, 0);
+  if (toplam <= 0) {
+    const eq = Math.floor(ortakOy / ids.length);
+    ids.forEach((k) => { out[k] = eq; });
+    let kalan = ortakOy - eq * ids.length;
+    for (const k of ids) { if (kalan <= 0) break; out[k]++; kalan--; }
+    return out;
+  }
+  const payla: { id: string; tam: number; kus: number }[] = ids.map((pid) => {
+    const pay = (uyeOylari[pid] * ortakOy) / toplam;
+    const tam = Math.floor(pay);
+    return { id: pid, tam, kus: pay - tam };
+  });
+  const dagitilan = payla.reduce((a, r) => a + r.tam, 0);
+  let artik = ortakOy - dagitilan;
+  payla.sort((a, b) => b.kus - a.kus);
+  for (let i = 0; i < payla.length && artik > 0; i++) { payla[i].tam++; artik--; }
+  payla.forEach((r) => { out[r.id] = r.tam; });
+  return out;
+};
+
+export interface RawOyRow { sandik_id: string; parti_id: string; oy_sayisi: number; secim_turu: string; }
+export interface RawIttifakOyRow { sandik_id: string; ittifak_id: string; oy_sayisi: number; secim_turu: string; }
+export type OyBreakdownMap = Map<string, { kendi: number; ortak: number }>; // key: `${sandik_id}:${parti_id}`
+
+/**
+ * Ham parti oyları + ittifak ortak oyları listesini alıp, YSK dağıtımını uyguladıktan sonra
+ * yeni bir "genişletilmiş" oy listesi ve parti bazında (kendi/ortak) kırılım döndürür.
+ *
+ * Dağıtım sandık bazında ve sadece verilen `secimTuru` için yapılır. Diğer türler pas geçilir.
+ */
+export const applyIttifakDagitim = (
+  partiOylari: RawOyRow[],
+  ittifakOylari: RawIttifakOyRow[],
+  /** İttifak_id → üye parti_id listesi (o seçim türü için) */
+  ittifakUyeleri: Record<string, string[]>,
+  secimTuru: string = "milletvekili",
+): { augmented: RawOyRow[]; breakdown: OyBreakdownMap } => {
+  const breakdown: OyBreakdownMap = new Map();
+  const addBreak = (sandik: string, parti: string, k: number, o: number) => {
+    const key = `${sandik}:${parti}`;
+    const v = breakdown.get(key) ?? { kendi: 0, ortak: 0 };
+    v.kendi += k; v.ortak += o;
+    breakdown.set(key, v);
+  };
+  // Kendi oyları breakdown'a yaz + hızlı erişim için indeksle
+  const kendiIdx: Map<string, Map<string, number>> = new Map();
+  partiOylari.forEach((r) => {
+    if (r.secim_turu !== secimTuru) return;
+    let m = kendiIdx.get(r.sandik_id);
+    if (!m) { m = new Map(); kendiIdx.set(r.sandik_id, m); }
+    m.set(r.parti_id, (m.get(r.parti_id) ?? 0) + (r.oy_sayisi || 0));
+    addBreak(r.sandik_id, r.parti_id, r.oy_sayisi || 0, 0);
+  });
+  const eklenen: RawOyRow[] = [];
+  ittifakOylari.forEach((r) => {
+    if (r.secim_turu !== secimTuru || (r.oy_sayisi || 0) <= 0) return;
+    const uyeler = ittifakUyeleri[r.ittifak_id] ?? [];
+    if (uyeler.length === 0) return;
+    const uyeOy: Record<string, number> = {};
+    const kendiMap = kendiIdx.get(r.sandik_id);
+    uyeler.forEach((pid) => { uyeOy[pid] = kendiMap?.get(pid) ?? 0; });
+    const pay = dagitOrtakOy(uyeOy, r.oy_sayisi);
+    Object.entries(pay).forEach(([pid, oy]) => {
+      if (oy > 0) {
+        eklenen.push({ sandik_id: r.sandik_id, parti_id: pid, oy_sayisi: oy, secim_turu: secimTuru });
+        addBreak(r.sandik_id, pid, 0, oy);
+      }
+    });
+  });
+  return { augmented: [...partiOylari, ...eklenen], breakdown };
+};
+
+/** Belirli bir sandık kümesi için parti bazında (kendi/ortak) toplamı özetler. */
+export const summarizeBreakdown = (
+  breakdown: OyBreakdownMap,
+  sandikIds: Set<string>,
+): Record<string, { kendi: number; ortak: number }> => {
+  const out: Record<string, { kendi: number; ortak: number }> = {};
+  breakdown.forEach((v, key) => {
+    const [sid, pid] = key.split(":");
+    if (!sandikIds.has(sid)) return;
+    const cur = out[pid] ?? { kendi: 0, ortak: 0 };
+    cur.kendi += v.kendi; cur.ortak += v.ortak;
+    out[pid] = cur;
+  });
+  return out;
+};
+
+// =============================================================================
+//  D'Hondt yardımcıları
+// =============================================================================
+
 export interface VekilDagilimRow {
   /** parti.id */
   parti_id: string;
