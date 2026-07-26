@@ -5,7 +5,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, MapPin, Vote, Users, CheckCircle2, AlertTriangle, Activity, Trophy } from "lucide-react";
+import { ArrowLeft, MapPin, Vote, Users, CheckCircle2, AlertTriangle, Activity, Trophy, LayoutPanelLeft, Maximize2 } from "lucide-react";
 import { geoMercator, geoIdentity, geoPath } from "d3-geo";
 import { SECIM_TURLERI, SecimTuru, secimKisa, turleriForMode, AppMode } from "@/lib/secim";
 import { useIlAdminIller } from "@/hooks/useIlAdminIller";
@@ -92,6 +92,9 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
   const [seciliIlId, setSeciliIlId] = useState<string | null>(null);
   const [seciliIlceId, setSeciliIlceId] = useState<string | null>(null);
   const [hoverIlId, setHoverIlId] = useState<string | null>(null);
+  // Görünüm modu: "kompakt" (harita + yan panel) veya "genis" (tam ekran harita + altta geniş sonuç)
+  const [layoutMode, setLayoutMode] = useState<"kompakt" | "genis">("kompakt");
+  const isGenis = layoutMode === "genis" && !hideNationalStrip;
 
   useEffect(() => {
     (async () => {
@@ -699,13 +702,25 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
               {isIlAdmin && <span className="ml-2 text-xs">· Yetkili olduğunuz iller: <strong>{iller.filter((i) => allowedIlIds.has(i.id)).map((i) => i.ad).join(", ") || "—"}</strong></span>}
             </p>
           </div>
-          <Tabs value={secim} onValueChange={(v) => setSecim(v as SecimTuru)}>
-            <TabsList>
-              {SECIM_TURLERI.filter((t) => turler.includes(t.value)).map((t) => (
-                <TabsTrigger key={t.value} value={t.value}>{t.kisa}</TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Tabs value={layoutMode} onValueChange={(v) => setLayoutMode(v as "kompakt" | "genis")}>
+              <TabsList className="h-9">
+                <TabsTrigger value="kompakt" className="text-xs px-2.5 gap-1.5" title="Kompakt görünüm">
+                  <LayoutPanelLeft className="w-3.5 h-3.5" /> Kompakt
+                </TabsTrigger>
+                <TabsTrigger value="genis" className="text-xs px-2.5 gap-1.5" title="Geniş harita görünümü">
+                  <Maximize2 className="w-3.5 h-3.5" /> Geniş
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <Tabs value={secim} onValueChange={(v) => setSecim(v as SecimTuru)}>
+              <TabsList>
+                {SECIM_TURLERI.filter((t) => turler.includes(t.value)).map((t) => (
+                  <TabsTrigger key={t.value} value={t.value}>{t.kisa}</TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+          </div>
         </div>
       ) : (
         <div className="flex items-center justify-end">
@@ -759,9 +774,9 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
       </Card>
       )}
 
-      <div className={hideNationalStrip ? "grid gap-4" : "grid gap-4 lg:grid-cols-3"}>
+      <div className={hideNationalStrip || isGenis ? "grid gap-4" : "grid gap-4 lg:grid-cols-3"}>
         {/* Harita */}
-        <Card className={hideNationalStrip ? "overflow-hidden flex flex-col" : "lg:col-span-2 overflow-hidden flex flex-col"}>
+        <Card className={hideNationalStrip || isGenis ? "overflow-hidden flex flex-col" : "lg:col-span-2 overflow-hidden flex flex-col"}>
           <CardHeader className="pb-2 flex-row items-center justify-between">
             <div>
               <CardTitle className="text-base flex items-center gap-2">
@@ -781,7 +796,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
           <CardContent className="flex-1 flex flex-col">
             {!seciliIl ? (
               <div className="relative">
-                <svg viewBox={ilMap.viewBox} className="w-full h-auto max-h-[640px] mx-auto block" preserveAspectRatio="xMidYMid meet">
+                <svg viewBox={ilMap.viewBox} className={`w-full h-auto mx-auto block ${isGenis ? "max-h-[85vh]" : "max-h-[640px]"}`} preserveAspectRatio="xMidYMid meet">
                   <defs>
                     <pattern id="noData" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
                       <rect width="6" height="6" fill="hsl(var(--muted))" />
@@ -880,7 +895,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
                     onClick={() => { setIlceZoom(1); setIlcePan({ x: 0, y: 0 }); }} title="Sıfırla">⟳</button>
                 </div>
                 <svg viewBox={ilceMap.viewBox}
-                  className="w-full h-auto max-h-[640px] mx-auto block select-none"
+                  className={`w-full h-auto mx-auto block select-none ${isGenis ? "max-h-[85vh]" : "max-h-[640px]"}`}
                   preserveAspectRatio="xMidYMid meet"
                   style={{ cursor: dragRef.current ? "grabbing" : "grab" }}
                   onWheel={(e) => {
@@ -1029,7 +1044,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
         </Card>
 
         {/* Yan panel: ya seçili il sonucu ya da küresel sıralama */}
-        <Card className="flex flex-col">
+        <Card className={`flex flex-col ${isGenis ? "detayli-genis" : ""}`}>
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
               <Trophy className="w-4 h-4 text-primary" />
@@ -1062,7 +1077,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
               </div>
             )}
           </CardHeader>
-          <CardContent className="space-y-2 flex-1 overflow-y-auto min-h-0 max-h-[720px]">
+          <CardContent className={`space-y-2 flex-1 overflow-y-auto min-h-0 ${isGenis ? "max-h-none" : "max-h-[720px]"}`}>
             {(() => {
               // Milletvekili modunda: ittifak grupları (alt parti detayı ile)
               if (isMilletvekili && milletvekiliGroups) {
