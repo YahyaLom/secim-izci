@@ -282,7 +282,12 @@ const SandikDuzenle = ({ sandiklar, partiler, kapsam, adaylar, ittifaklar, adayP
                 )}
                 <div className="flex-1 min-w-0">
                   <p className="text-sm truncate">{p.ad}</p>
-                  {p.kind === "aday" && p.ittifak_ad && <p className="text-[10px] text-muted-foreground truncate">{p.ittifak_ad}</p>}
+                  {p.kind === "aday" && p.ittifak_ad && (
+                    <p className="text-[10px] text-muted-foreground truncate" title={p.ittifak_ad}>
+                      <span className="sm:hidden">{p.ittifak_kisaltma || p.ittifak_ad}</span>
+                      <span className="hidden sm:inline">{p.ittifak_ad}</span>
+                    </p>
+                  )}
                 </div>
                 <NumberInput className="w-24" value={f.oylar[p.id] ?? 0} onChange={(v) => setF({ oylar: { ...f.oylar, [p.id]: v } })} />
               </div>
