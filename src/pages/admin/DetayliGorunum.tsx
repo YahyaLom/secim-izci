@@ -796,7 +796,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
           <CardContent className="flex-1 flex flex-col">
             {!seciliIl ? (
               <div className="relative">
-                <svg viewBox={ilMap.viewBox} className="w-full h-auto max-h-[640px] mx-auto block" preserveAspectRatio="xMidYMid meet">
+                <svg viewBox={ilMap.viewBox} className={`w-full h-auto mx-auto block ${isGenis ? "max-h-[85vh]" : "max-h-[640px]"}`} preserveAspectRatio="xMidYMid meet">
                   <defs>
                     <pattern id="noData" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
                       <rect width="6" height="6" fill="hsl(var(--muted))" />
@@ -895,7 +895,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
                     onClick={() => { setIlceZoom(1); setIlcePan({ x: 0, y: 0 }); }} title="Sıfırla">⟳</button>
                 </div>
                 <svg viewBox={ilceMap.viewBox}
-                  className="w-full h-auto max-h-[640px] mx-auto block select-none"
+                  className={`w-full h-auto mx-auto block select-none ${isGenis ? "max-h-[85vh]" : "max-h-[640px]"}`}
                   preserveAspectRatio="xMidYMid meet"
                   style={{ cursor: dragRef.current ? "grabbing" : "grab" }}
                   onWheel={(e) => {
@@ -1044,7 +1044,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
         </Card>
 
         {/* Yan panel: ya seçili il sonucu ya da küresel sıralama */}
-        <Card className="flex flex-col">
+        <Card className={`flex flex-col ${isGenis ? "detayli-genis" : ""}`}>
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
               <Trophy className="w-4 h-4 text-primary" />
@@ -1077,7 +1077,7 @@ const DetayliGorunum = ({ viewMode = "yerel", hideNationalStrip = false }: { vie
               </div>
             )}
           </CardHeader>
-          <CardContent className="space-y-2 flex-1 overflow-y-auto min-h-0 max-h-[720px]">
+          <CardContent className={`space-y-2 flex-1 overflow-y-auto min-h-0 ${isGenis ? "max-h-none" : "max-h-[720px]"}`}>
             {(() => {
               // Milletvekili modunda: ittifak grupları (alt parti detayı ile)
               if (isMilletvekili && milletvekiliGroups) {
