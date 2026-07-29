@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
 import { Loader2, Shield } from "lucide-react";
-import anahtarLogo from "@/assets/anahtar-parti-logo-renkli.svg.asset.json";
+import iyiLogo from "@/assets/iyi-parti-kare-logo.svg.asset.json";
 
 const Giris = () => {
   const { loginWithUsername, loginSuperadmin, user, role, loading } = useAuth();
@@ -48,8 +48,8 @@ const Giris = () => {
         <CardHeader className="text-center">
           <div className="w-20 h-20 mx-auto rounded-2xl bg-background flex items-center justify-center mb-3 shadow-soft p-2">
             <img
-              src={anahtarLogo.url}
-              alt="Anahtar Parti logosu"
+              src={iyiLogo.url}
+              alt="İYİ Parti logosu"
               width={160}
               height={160}
               className="w-full h-full object-contain"
@@ -57,7 +57,7 @@ const Giris = () => {
           </div>
           <CardTitle className="text-2xl flex items-center justify-center gap-2">
             {isSuperadminRoute && <Shield className="w-5 h-5" />}
-            Anahtar Parti Seçim Takip
+            İYİ Parti Seçim Takip
           </CardTitle>
           <CardDescription>
             {isSuperadminRoute ? "Süperadmin girişi" : "Teşkilat girişi"}
