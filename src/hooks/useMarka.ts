@@ -19,6 +19,33 @@ export const markaLogolari = (m: Marka) => ({
   kare: m.kare_logo_url || VARSAYILAN_LOGOLAR[m.anahtar]?.kare || VARSAYILAN_LOGOLAR[m.anahtar]?.logo || null,
 });
 
+/** Sekme başlığı, açıklama ve favicon'u aktif markaya göre günceller. */
+const applyMarkaMeta = (m: Marka) => {
+  if (typeof document === "undefined") return;
+  const baslik = `${m.ad} · Seçim Takip Sistemi`;
+  const aciklama = `${m.ad} seçim takip platformu: sandık bazlı canlı sonuçlar, il ve ilçe analizleri, müşahit koordinasyonu.`;
+  document.title = baslik;
+  const setMeta = (sel: string, val: string) => {
+    const el = document.querySelector(sel) as HTMLMetaElement | null;
+    if (el) el.content = val;
+  };
+  setMeta('meta[name="description"]', aciklama);
+  setMeta('meta[property="og:title"]', baslik);
+  setMeta('meta[name="twitter:title"]', baslik);
+  setMeta('meta[property="og:description"]', aciklama);
+  setMeta('meta[name="twitter:description"]', aciklama);
+  const kare = markaLogolari(m).kare;
+  if (kare) {
+    let link = document.querySelector('link[rel="icon"]') as HTMLLinkElement | null;
+    if (!link) {
+      link = document.createElement("link");
+      link.rel = "icon";
+      document.head.appendChild(link);
+    }
+    link.href = kare;
+  }
+};
+
 /** Aktif markayı okur, temayı uygular ve değişiklikleri canlı dinler. */
 export const useMarka = () => {
   const [marka, setMarka] = useState<Marka>(FALLBACK);
@@ -34,6 +61,7 @@ export const useMarka = () => {
     const active = found ?? FALLBACK;
     setMarka(active);
     applyMarkaTheme(active.renk);
+    applyMarkaMeta(active);
     setLoading(false);
   };
 
