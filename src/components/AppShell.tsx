@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
-import iyiLogo from "@/assets/iyi-parti-kare-logo.svg.asset.json";
+import { useMarka } from "@/hooks/useMarka";
 
 interface NavItem { to: string; label: string; }
 
@@ -12,6 +12,7 @@ export const AppShell = ({ title, nav, children }: { title: string; nav: NavItem
   const { logout, profile, role } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const { marka, logolar } = useMarka();
 
   const handleLogout = async () => {
     await logout();
@@ -27,13 +28,13 @@ export const AppShell = ({ title, nav, children }: { title: string; nav: NavItem
           <div className="flex items-center gap-3 min-w-0">
             <Link to="/anasayfa" className="shrink-0 flex items-center gap-2">
               <img
-                src={iyiLogo.url}
-                alt="İYİ Parti logosu"
+                src={logolar.kare ?? undefined}
+                alt={`${marka.ad} logosu`}
                 width={36}
                 height={36}
                 className="w-9 h-9 object-contain rounded-md bg-white p-0.5"
               />
-              <span className="hidden sm:inline font-bold text-sm md:text-base">İYİ Parti</span>
+              <span className="hidden sm:inline font-bold text-sm md:text-base">{marka.kisa_ad}</span>
             </Link>
             <div className="h-6 w-px bg-primary-foreground/20 hidden sm:block" />
             <div className="min-w-0">
