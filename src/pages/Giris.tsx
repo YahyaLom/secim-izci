@@ -7,11 +7,12 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
 import { Loader2, Shield } from "lucide-react";
-import iyiLogo from "@/assets/iyi-parti-kare-logo.svg.asset.json";
+import { useMarka } from "@/hooks/useMarka";
 
 const Giris = () => {
   const { loginWithUsername, loginSuperadmin, user, role, loading } = useAuth();
   const navigate = useNavigate();
+  const { marka, logolar } = useMarka();
   const location = useLocation();
   const isSuperadminRoute = location.pathname.toLowerCase().startsWith("/giris/superadmin");
   const [busy, setBusy] = useState(false);
@@ -48,8 +49,8 @@ const Giris = () => {
         <CardHeader className="text-center">
           <div className="w-20 h-20 mx-auto rounded-2xl bg-background flex items-center justify-center mb-3 shadow-soft p-2">
             <img
-              src={iyiLogo.url}
-              alt="İYİ Parti logosu"
+              src={logolar.kare ?? undefined}
+              alt={`${marka.ad} logosu`}
               width={160}
               height={160}
               className="w-full h-full object-contain"
@@ -57,7 +58,7 @@ const Giris = () => {
           </div>
           <CardTitle className="text-2xl flex items-center justify-center gap-2">
             {isSuperadminRoute && <Shield className="w-5 h-5" />}
-            İYİ Parti Seçim Takip
+            {marka.ad} Seçim Takip
           </CardTitle>
           <CardDescription>
             {isSuperadminRoute ? "Süperadmin girişi" : "Teşkilat girişi"}

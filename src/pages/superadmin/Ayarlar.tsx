@@ -11,6 +11,7 @@ import { useAppMode } from "@/hooks/useAppMode";
 import { AppMode, modeLabel } from "@/lib/secim";
 import { Vote, Landmark } from "lucide-react";
 import { InfoPanel } from "@/components/InfoPanel";
+import MarkaAyarlari from "@/components/MarkaAyarlari";
 
 const Ayarlar = () => {
   const { user } = useAuth();
@@ -95,6 +96,8 @@ const Ayarlar = () => {
           </li>
         </ul>
       </InfoPanel>
+
+      <MarkaAyarlari />
 
       <Card>
         <CardHeader>
