@@ -152,6 +152,7 @@ export type Database = {
       app_settings: {
         Row: {
           active_mode: Database["public"]["Enums"]["app_mode"]
+          aktif_marka: string
           genel_enabled: boolean
           id: boolean
           updated_at: string
@@ -159,6 +160,7 @@ export type Database = {
         }
         Insert: {
           active_mode?: Database["public"]["Enums"]["app_mode"]
+          aktif_marka?: string
           genel_enabled?: boolean
           id?: boolean
           updated_at?: string
@@ -166,6 +168,7 @@ export type Database = {
         }
         Update: {
           active_mode?: Database["public"]["Enums"]["app_mode"]
+          aktif_marka?: string
           genel_enabled?: boolean
           id?: boolean
           updated_at?: string
@@ -436,6 +439,45 @@ export type Database = {
           kisaltma?: string | null
           renk?: string | null
           secim_turu?: Database["public"]["Enums"]["secim_turu"]
+        }
+        Relationships: []
+      }
+      marka_ayarlari: {
+        Row: {
+          ad: string
+          anahtar: string
+          created_at: string
+          id: string
+          kare_logo_url: string | null
+          kisa_ad: string
+          logo_url: string | null
+          renk: string
+          sira: number
+          updated_at: string
+        }
+        Insert: {
+          ad: string
+          anahtar: string
+          created_at?: string
+          id?: string
+          kare_logo_url?: string | null
+          kisa_ad: string
+          logo_url?: string | null
+          renk?: string
+          sira?: number
+          updated_at?: string
+        }
+        Update: {
+          ad?: string
+          anahtar?: string
+          created_at?: string
+          id?: string
+          kare_logo_url?: string | null
+          kisa_ad?: string
+          logo_url?: string | null
+          renk?: string
+          sira?: number
+          updated_at?: string
         }
         Relationships: []
       }
