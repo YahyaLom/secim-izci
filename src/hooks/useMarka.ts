@@ -34,6 +34,7 @@ export const useMarka = () => {
     const active = found ?? FALLBACK;
     setMarka(active);
     applyMarkaTheme(active.renk);
+    applyMarkaMeta(active);
     setLoading(false);
   };
 
