@@ -12,6 +12,7 @@ import { useMarka } from "@/hooks/useMarka";
 const Giris = () => {
   const { loginWithUsername, loginSuperadmin, user, role, loading } = useAuth();
   const navigate = useNavigate();
+  const { marka, logolar } = useMarka();
   const location = useLocation();
   const isSuperadminRoute = location.pathname.toLowerCase().startsWith("/giris/superadmin");
   const [busy, setBusy] = useState(false);
